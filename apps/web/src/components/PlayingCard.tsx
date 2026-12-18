@@ -41,6 +41,23 @@ export function getCardImageSrc(card: Card): string {
   return `/cards/${RANK_FILE_NAME[card.rank]}_of_${card.suit}.svg`;
 }
 
+let cardsPreloaded = false;
+
+/** Preloads and decodes all 52 card SVGs into the browser cache to prevent blank-card flashes. */
+export function preloadAllCardImages(): void {
+  if (cardsPreloaded || typeof window === 'undefined') return;
+  cardsPreloaded = true;
+  const suits = ['spades', 'hearts', 'diamonds', 'clubs'] as const;
+  for (const suit of suits) {
+    for (const rankName of Object.values(RANK_FILE_NAME)) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = `/cards/${rankName}_of_${suit}.svg`;
+      img.decode?.().catch(() => {});
+    }
+  }
+}
+
 export function CardBack({
   size = 'sm',
   cardBackUrl,
@@ -130,6 +147,7 @@ export function PlayingCard({
         src={getCardImageSrc(card)}
         alt={`${card.rank} of ${card.suit}`}
         className="h-full w-full object-contain bg-white"
+        decoding="sync"
         draggable={false}
       />
 

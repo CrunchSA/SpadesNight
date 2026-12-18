@@ -45,8 +45,6 @@ interface RoomStore {
   setSoundboardHandler: (handler: SoundboardHandler | null) => void;
   nudgeHandler: NudgeHandler | null;
   setNudgeHandler: (handler: NudgeHandler | null) => void;
-  bagOutTestHandler: (() => void) | null;
-  setBagOutTestHandler: (handler: (() => void) | null) => void;
   breakTimeHandler: ((active: boolean, byDisplayName: string) => void) | null;
   setBreakTimeHandler: (
     handler: ((active: boolean, byDisplayName: string) => void) | null
@@ -82,8 +80,6 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
   setSoundboardHandler: (handler) => set({ soundboardHandler: handler }),
   nudgeHandler: null,
   setNudgeHandler: (handler) => set({ nudgeHandler: handler }),
-  bagOutTestHandler: null,
-  setBagOutTestHandler: (handler) => set({ bagOutTestHandler: handler }),
   breakTimeHandler: null,
   setBreakTimeHandler: (handler) => set({ breakTimeHandler: handler }),
 
@@ -146,8 +142,6 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
         get().soundboardHandler?.(msg.clipId, msg.fromUserId, msg.displayName);
       } else if (msg.type === 'NUDGE_PLAYER') {
         get().nudgeHandler?.(msg.targetSeat, msg.fromUserId, msg.displayName);
-      } else if (msg.type === 'BAG_OUT_TEST') {
-        get().bagOutTestHandler?.();
       } else if (msg.type === 'BREAK_TIME') {
         get().breakTimeHandler?.(msg.active, msg.byDisplayName);
       } else if (msg.type === 'ERROR') {

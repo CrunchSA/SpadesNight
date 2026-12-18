@@ -17,7 +17,7 @@ import {
   SpadesRulesSchema,
   Suit,
 } from '@spades-night/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   playCardDeal,
   playCardPlay,
@@ -37,7 +37,11 @@ import {
   SOUNDBOARD_CLIPS,
 } from './audio/soundboard';
 import { FannedPlayerHand, OpponentCardFan } from './components/FannedHand';
-import { CardBack, PlayingCard } from './components/PlayingCard';
+import {
+  CardBack,
+  PlayingCard,
+  preloadAllCardImages,
+} from './components/PlayingCard';
 import { VideoPod } from './components/VideoPod';
 import { useWebRTC } from './hooks/useWebRTC';
 import { useRoomStore } from './stores/useRoomStore';
@@ -88,7 +92,6 @@ export function App() {
     mediaStates,
     setSoundboardHandler,
     setNudgeHandler,
-    setBagOutTestHandler,
     setBreakTimeHandler,
     initSession,
     connectToRoom,
@@ -98,6 +101,17 @@ export function App() {
 
   const [displayName, setDisplayName] = useState(session?.displayName ?? '');
   const [joinCode, setJoinCode] = useState('');
+  const [openRooms, setOpenRooms] = useState<
+    Array<{
+      roomCode: string;
+      gameType: 'spades' | 'euchre';
+      status: 'LOBBY' | 'IN_GAME';
+      seatedCount: number;
+      openSeats: number;
+      players: string[];
+    }>
+  >([]);
+  const [loadingRooms, setLoadingRooms] = useState(false);
   const [gameType, setGameType] = useState<'spades' | 'euchre'>(() => {
     try {
       const saved = localStorage.getItem('spadesnight_game_type');
@@ -523,13 +537,6 @@ export function App() {
   };
 
   useEffect(() => {
-    setBagOutTestHandler(() => {
-      triggerBagTrain();
-    });
-    return () => setBagOutTestHandler(null);
-  }, [setBagOutTestHandler]);
-
-  useEffect(() => {
     if (!game?.lastClaim) {
       if (!game) lastClaimHandRef.current = null;
       return;
@@ -710,6 +717,7 @@ export function App() {
   }, [game, isMyTurn]);
 
   useEffect(() => {
+    preloadAllCardImages();
     const match = window.location.pathname.match(/^\/room\/([A-Za-z0-9]+)$/);
     if (match) {
       setJoinCode(match[1].toUpperCase());
@@ -733,17 +741,55 @@ export function App() {
     connectToRoom(data.roomCode, user);
   };
 
-  const handleJoinRoom = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!joinCode.trim()) return;
+  const refreshOpenRooms = useCallback(async () => {
+    setLoadingRooms(true);
+    try {
+      const res = await fetch('/api/rooms');
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        rooms?: Array<{
+          roomCode: string;
+          gameType: 'spades' | 'euchre';
+          status: 'LOBBY' | 'IN_GAME';
+          seatedCount: number;
+          openSeats: number;
+          players: string[];
+        }>;
+      };
+      if (Array.isArray(data.rooms)) {
+        setOpenRooms(data.rooms);
+      }
+    } catch {
+      // Ignore transient network errors while polling lobbies
+    } finally {
+      setLoadingRooms(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (roomState) return;
+    void refreshOpenRooms();
+    const timer = window.setInterval(() => {
+      void refreshOpenRooms();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [roomState, refreshOpenRooms]);
+
+  const joinRoomByCode = async (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) return;
     const name = displayName.trim() || 'Player';
     const user =
       session && session.displayName === name
         ? session
         : await initSession(name);
-    const code = joinCode.trim().toUpperCase();
     window.history.pushState({}, '', `/room/${code}`);
     connectToRoom(code, user);
+  };
+
+  const handleJoinRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await joinRoomByCode(joinCode);
   };
 
   if (!roomState) {
@@ -1073,6 +1119,63 @@ export function App() {
                 </button>
               </div>
             </form>
+
+            <div className="rounded-2xl border border-slate-700/70 bg-slate-950/75 p-4 shadow-[0_10px_24px_rgba(0,0,0,0.45)]">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Open Lobbies
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void refreshOpenRooms()}
+                  disabled={loadingRooms}
+                  className="cursor-pointer text-[11px] font-medium text-emerald-400 hover:text-emerald-300 disabled:opacity-50"
+                >
+                  {loadingRooms ? 'Refreshing...' : 'Refresh'}
+                </button>
+              </div>
+              {openRooms.length === 0 ? (
+                <p className="mt-2.5 text-xs text-slate-500">
+                  No active lobbies right now. Create one above!
+                </p>
+              ) : (
+                <div className="mt-2.5 max-h-48 space-y-2 overflow-y-auto pr-1">
+                  {openRooms.map((room) => (
+                    <div
+                      key={room.roomCode}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold tracking-wider text-emerald-300">
+                            {room.roomCode}
+                          </span>
+                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-300">
+                            {room.gameType}
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            {room.seatedCount}/4
+                            {room.status === 'IN_GAME' ? ' • In Game' : ''}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                          {room.players.length > 0
+                            ? room.players.join(', ')
+                            : 'Empty table'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void joinRoomByCode(room.roomCode)}
+                        className="shrink-0 cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow transition hover:bg-emerald-500 active:scale-95"
+                      >
+                        Join
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -1346,13 +1449,6 @@ export function App() {
             }`}
           >
             {breakTimeActive ? 'End Break' : 'Break Time'}
-          </button>
-          <button
-            type="button"
-            onClick={() => sendMessage({ type: 'BAG_OUT_TEST' })}
-            className="cursor-pointer rounded-lg bg-amber-600/80 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500"
-          >
-            Test Train
           </button>
           <button
             type="button"

@@ -111,6 +111,25 @@ export class RoomManager {
     return this.rooms.get(roomCode.toUpperCase());
   }
 
+  listRooms() {
+    return Array.from(this.rooms.values())
+      .map((room) => {
+        const occupied = room.seats.filter((s) => s.userId !== null || s.isBot);
+        return {
+          roomCode: room.roomCode,
+          gameType: room.rules.gameType,
+          status: room.status,
+          seatedCount: occupied.length,
+          openSeats: 4 - occupied.length,
+          players: occupied.map((s) => s.displayName),
+        };
+      })
+      .sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'LOBBY' ? -1 : 1;
+        return b.openSeats - a.openSeats;
+      });
+  }
+
   handleDisconnect(ws: WebSocket): void {
     const client = this.clients.get(ws);
     if (!client) return;
@@ -234,13 +253,6 @@ export class RoomManager {
               fromUserId: client.userId,
               displayName: client.displayName,
             });
-          }
-        }
-        break;
-      case 'BAG_OUT_TEST':
-        for (const [peerWs, peer] of this.clients.entries()) {
-          if (peer.roomCode === room.roomCode) {
-            this.send(peerWs, { type: 'BAG_OUT_TEST' });
           }
         }
         break;

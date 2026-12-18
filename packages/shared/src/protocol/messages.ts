@@ -73,7 +73,6 @@ export type ClientMessage =
   | { type: 'MEDIA_STATE'; camEnabled: boolean; micEnabled: boolean }
   | { type: 'SOUNDBOARD_PLAY'; clipId: string }
   | { type: 'NUDGE_PLAYER'; targetSeat: SeatIndex }
-  | { type: 'BAG_OUT_TEST' }
   | { type: 'BREAK_TIME'; active: boolean }
   | { type: 'PING' };
 
@@ -88,7 +87,6 @@ export type ServerMessage =
   | { type: 'MEDIA_STATE'; userId: string; camEnabled: boolean; micEnabled: boolean }
   | { type: 'SOUNDBOARD_PLAY'; clipId: string; fromUserId: string; displayName: string }
   | { type: 'NUDGE_PLAYER'; targetSeat: SeatIndex; fromUserId: string; displayName: string }
-  | { type: 'BAG_OUT_TEST' }
   | { type: 'BREAK_TIME'; active: boolean; byDisplayName: string }
   | { type: 'ERROR'; code: string; message: string }
   | { type: 'PONG' };

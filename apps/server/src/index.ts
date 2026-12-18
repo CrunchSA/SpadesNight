@@ -38,6 +38,10 @@ app.post('/api/auth/guest', async (request, reply) => {
   };
 });
 
+app.get('/api/rooms', async () => {
+  return { rooms: roomManager.listRooms() };
+});
+
 app.post('/api/rooms', async (request, reply) => {
   const schema = z.object({
     hostUserId: z.string().min(1),
