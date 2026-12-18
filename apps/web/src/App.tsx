@@ -718,7 +718,10 @@ export function App() {
 
   const handleCreateRoom = async () => {
     const name = displayName.trim() || 'Player';
-    const user = session ?? (await initSession(name));
+    const user =
+      session && session.displayName === name
+        ? session
+        : await initSession(name);
     const rules = gameType === 'spades' ? spadesRules : euchreRules;
     const res = await fetch('/api/rooms', {
       method: 'POST',
@@ -734,7 +737,10 @@ export function App() {
     e.preventDefault();
     if (!joinCode.trim()) return;
     const name = displayName.trim() || 'Player';
-    const user = session ?? (await initSession(name));
+    const user =
+      session && session.displayName === name
+        ? session
+        : await initSession(name);
     const code = joinCode.trim().toUpperCase();
     window.history.pushState({}, '', `/room/${code}`);
     connectToRoom(code, user);
