@@ -346,6 +346,8 @@ export function App() {
   }, []);
 
   const game = roomState?.gameState ?? null;
+  const nsTeamName = `${roomState?.seats[0]?.displayName ?? 'Player 1'} & ${roomState?.seats[2]?.displayName ?? 'Player 3'}`;
+  const ewTeamName = `${roomState?.seats[1]?.displayName ?? 'Player 2'} & ${roomState?.seats[3]?.displayName ?? 'Player 4'}`;
   const isMyTurn = game ? game.currentTurn === roomState?.mySeat : false;
   const {
     localStream,
@@ -1626,7 +1628,9 @@ export function App() {
             title="Click to view complete game scoring history"
           >
             <div>
-              <span className="font-semibold text-emerald-400">N/S:</span>{' '}
+              <span className="font-semibold text-emerald-400">
+                {nsTeamName}:
+              </span>{' '}
               {game.scores.NS}
               {game.gameType === 'spades' && ` (${game.bags.NS} bags)`}
             </div>
@@ -1643,7 +1647,9 @@ export function App() {
               </span>
             </div>
             <div>
-              <span className="font-semibold text-sky-400">E/W:</span>{' '}
+              <span className="font-semibold text-sky-400">
+                {ewTeamName}:
+              </span>{' '}
               {game.scores.EW}
               {game.gameType === 'spades' && ` (${game.bags.EW} bags)`}
             </div>
@@ -2913,14 +2919,15 @@ export function App() {
               </button>
             </div>
 
-            <div className="mt-3 flex items-center justify-between rounded-lg bg-slate-950/70 px-4 py-2 text-sm">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-950/70 px-4 py-2 text-sm">
               <span>
-                <strong className="text-emerald-400">N/S:</strong>{' '}
+                <strong className="text-emerald-400">{nsTeamName}:</strong>{' '}
                 {game.scores.NS}
                 {game.gameType === 'spades' && ` (${game.bags.NS} bags)`}
               </span>
               <span>
-                <strong className="text-sky-400">E/W:</strong> {game.scores.EW}
+                <strong className="text-sky-400">{ewTeamName}:</strong>{' '}
+                {game.scores.EW}
                 {game.gameType === 'spades' && ` (${game.bags.EW} bags)`}
               </span>
             </div>
@@ -2935,80 +2942,106 @@ export function App() {
                   <thead className="border-b border-slate-800 text-slate-400">
                     <tr>
                       <th className="py-2 pr-3">Hand</th>
-                      <th className="py-2 pr-3">N/S Details</th>
-                      <th className="py-2 pr-3">N/S Pts</th>
-                      <th className="py-2 pr-3">E/W Details</th>
-                      <th className="py-2">E/W Pts</th>
+                      <th className="py-2 pr-3 text-emerald-300">
+                        {nsTeamName}
+                      </th>
+                      <th className="py-2 pr-3">Pts</th>
+                      <th className="py-2 pr-3">Total</th>
+                      <th className="py-2 pr-3 text-sky-300">{ewTeamName}</th>
+                      <th className="py-2 pr-3">Pts</th>
+                      <th className="py-2">Total</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
-                    {game.gameType === 'spades'
-                      ? game.handHistory.map((h) => {
-                          const nsBid = h.bids[0] + h.bids[2];
-                          const nsTricks = h.tricksTaken[0] + h.tricksTaken[2];
-                          const ewBid = h.bids[1] + h.bids[3];
-                          const ewTricks = h.tricksTaken[1] + h.tricksTaken[3];
-                          return (
-                            <tr key={h.handNumber}>
-                              <td className="py-2 pr-3 font-semibold">
-                                #{h.handNumber}
-                              </td>
-                              <td className="py-2 pr-3 text-slate-300">
-                                Bid {nsBid} / Won {nsTricks}
-                                {h.bagsDelta.NS > 0 && ` (+${h.bagsDelta.NS}b)`}
-                                {h.bagPenaltyTriggered.NS && ' (-100 bag)'}
-                              </td>
-                              <td className="py-2 pr-3 font-semibold text-emerald-400">
-                                {h.pointsDelta.NS >= 0
-                                  ? `+${h.pointsDelta.NS}`
-                                  : h.pointsDelta.NS}
-                              </td>
-                              <td className="py-2 pr-3 text-slate-300">
-                                Bid {ewBid} / Won {ewTricks}
-                                {h.bagsDelta.EW > 0 && ` (+${h.bagsDelta.EW}b)`}
-                                {h.bagPenaltyTriggered.EW && ' (-100 bag)'}
-                              </td>
-                              <td className="py-2 font-semibold text-sky-400">
-                                {h.pointsDelta.EW >= 0
-                                  ? `+${h.pointsDelta.EW}`
-                                  : h.pointsDelta.EW}
-                              </td>
-                            </tr>
-                          );
-                        })
-                      : game.handHistory.map((h) => (
-                          <tr key={h.handNumber}>
-                              <td className="py-2 pr-3 font-semibold">
-                                #{h.handNumber} (
-                                {h.isNoTrump
-                                  ? 'NT'
-                                  : h.trumpSuit
-                                    ? SUIT_SYMBOL[h.trumpSuit]
-                                    : '—'}
-                                )
-                              </td>
-                            <td className="py-2 pr-3 text-slate-300">
-                              Won {h.tricksTaken.NS}
-                              {h.makerTeam === 'NS' &&
-                                (h.goingAlone ? ' • Maker (Alone)' : ' • Maker')}
-                              {h.makerTeam === 'NS' && h.wasEuchred && ' • Euchred'}
-                              {h.makerTeam === 'NS' && h.wasMarch && ' • March'}
-                            </td>
-                            <td className="py-2 pr-3 font-semibold text-emerald-400">
-                              +{h.pointsDelta.NS}
-                            </td>
-                            <td className="py-2 pr-3 text-slate-300">
-                              Won {h.tricksTaken.EW}
-                              {h.makerTeam === 'EW' &&
-                                (h.goingAlone ? ' • Maker (Alone)' : ' • Maker')}
-                              {h.makerTeam === 'EW' && h.wasEuchred && ' • Euchred'}
-                              {h.makerTeam === 'EW' && h.wasMarch && ' • March'}
-                            </td>
-                            <td className="py-2 font-semibold text-sky-400">
-                              +{h.pointsDelta.EW}
-                            </td>
-                          </tr>
-                        ))}
+                    {(() => {
+                      let runningNS = 0;
+                      let runningEW = 0;
+                      return game.gameType === 'spades'
+                        ? game.handHistory.map((h) => {
+                            runningNS += h.pointsDelta.NS;
+                            runningEW += h.pointsDelta.EW;
+                            const nsBid = h.bids[0] + h.bids[2];
+                            const nsTricks = h.tricksTaken[0] + h.tricksTaken[2];
+                            const ewBid = h.bids[1] + h.bids[3];
+                            const ewTricks = h.tricksTaken[1] + h.tricksTaken[3];
+                            return (
+                              <tr key={h.handNumber}>
+                                <td className="py-2 pr-3 font-semibold">
+                                  #{h.handNumber}
+                                </td>
+                                <td className="py-2 pr-3 text-slate-300">
+                                  Bid {nsBid} / Won {nsTricks}
+                                  {h.bagsDelta.NS > 0 && ` (+${h.bagsDelta.NS}b)`}
+                                  {h.bagPenaltyTriggered.NS && ' (-100 bag)'}
+                                </td>
+                                <td className="py-2 pr-3 font-semibold text-emerald-400">
+                                  {h.pointsDelta.NS >= 0
+                                    ? `+${h.pointsDelta.NS}`
+                                    : h.pointsDelta.NS}
+                                </td>
+                                <td className="py-2 pr-3 font-bold text-emerald-300">
+                                  {runningNS}
+                                </td>
+                                <td className="py-2 pr-3 text-slate-300">
+                                  Bid {ewBid} / Won {ewTricks}
+                                  {h.bagsDelta.EW > 0 && ` (+${h.bagsDelta.EW}b)`}
+                                  {h.bagPenaltyTriggered.EW && ' (-100 bag)'}
+                                </td>
+                                <td className="py-2 pr-3 font-semibold text-sky-400">
+                                  {h.pointsDelta.EW >= 0
+                                    ? `+${h.pointsDelta.EW}`
+                                    : h.pointsDelta.EW}
+                                </td>
+                                <td className="py-2 font-bold text-sky-300">
+                                  {runningEW}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        : game.handHistory.map((h) => {
+                            runningNS += h.pointsDelta.NS;
+                            runningEW += h.pointsDelta.EW;
+                            return (
+                              <tr key={h.handNumber}>
+                                <td className="py-2 pr-3 font-semibold">
+                                  #{h.handNumber} (
+                                  {h.isNoTrump
+                                    ? 'NT'
+                                    : h.trumpSuit
+                                      ? SUIT_SYMBOL[h.trumpSuit]
+                                      : '—'}
+                                  )
+                                </td>
+                                <td className="py-2 pr-3 text-slate-300">
+                                  Won {h.tricksTaken.NS}
+                                  {h.makerTeam === 'NS' &&
+                                    (h.goingAlone ? ' • Maker (Alone)' : ' • Maker')}
+                                  {h.makerTeam === 'NS' && h.wasEuchred && ' • Euchred'}
+                                  {h.makerTeam === 'NS' && h.wasMarch && ' • March'}
+                                </td>
+                                <td className="py-2 pr-3 font-semibold text-emerald-400">
+                                  +{h.pointsDelta.NS}
+                                </td>
+                                <td className="py-2 pr-3 font-bold text-emerald-300">
+                                  {runningNS}
+                                </td>
+                                <td className="py-2 pr-3 text-slate-300">
+                                  Won {h.tricksTaken.EW}
+                                  {h.makerTeam === 'EW' &&
+                                    (h.goingAlone ? ' • Maker (Alone)' : ' • Maker')}
+                                  {h.makerTeam === 'EW' && h.wasEuchred && ' • Euchred'}
+                                  {h.makerTeam === 'EW' && h.wasMarch && ' • March'}
+                                </td>
+                                <td className="py-2 pr-3 font-semibold text-sky-400">
+                                  +{h.pointsDelta.EW}
+                                </td>
+                                <td className="py-2 font-bold text-sky-300">
+                                  {runningEW}
+                                </td>
+                              </tr>
+                            );
+                          });
+                    })()}
                   </tbody>
                 </table>
               </div>
