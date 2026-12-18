@@ -7,5 +7,5 @@ dist
 .git
 .env
 *.log
-media
+/media
 .DS_Store
