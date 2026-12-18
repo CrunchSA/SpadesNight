@@ -1,0 +1,252 @@
+import {
+  Card,
+  cardsEqual,
+  getEffectiveSuit,
+  getSameColorSuit,
+  RANK_VALUE,
+  Suit,
+} from '@spades-night/shared';
+import { CardBack, PlayingCard } from './PlayingCard';
+
+const BASE_SUIT_ORDER: Suit[] = ['hearts', 'clubs', 'diamonds', 'spades'];
+
+function getCardSortRank(card: Card, trumpSuit: Suit | null, isEuchre: boolean): number {
+  if (isEuchre && trumpSuit) {
+    if (card.rank === 'J' && card.suit === trumpSuit) return 100;
+    if (card.rank === 'J' && card.suit === getSameColorSuit(trumpSuit)) return 99;
+  }
+  return RANK_VALUE[card.rank];
+}
+
+function sortHand(
+  cards: Card[],
+  trumpSuit: Suit | null,
+  isEuchre: boolean
+): Card[] {
+  const nonTrumpSuits = trumpSuit
+    ? BASE_SUIT_ORDER.filter((s) => s !== trumpSuit)
+    : BASE_SUIT_ORDER;
+
+  const getSuitGroupOrder = (card: Card): number => {
+    const effSuit =
+      isEuchre && trumpSuit ? getEffectiveSuit(card, trumpSuit) : card.suit;
+    if (trumpSuit && effSuit === trumpSuit) return 99;
+    return nonTrumpSuits.indexOf(effSuit);
+  };
+
+  return [...cards].sort((a, b) => {
+    const groupDiff = getSuitGroupOrder(a) - getSuitGroupOrder(b);
+    if (groupDiff !== 0) return groupDiff;
+    return getCardSortRank(a, trumpSuit, isEuchre) - getCardSortRank(b, trumpSuit, isEuchre);
+  });
+}
+
+export function FannedPlayerHand({
+  cards,
+  legalCards,
+  selectedCards = [],
+  isMyTurn,
+  handNumber,
+  gameType,
+  trumpSuit,
+  onPlayCard,
+}: {
+  cards: Card[];
+  legalCards: Card[];
+  selectedCards?: Card[];
+  isMyTurn: boolean;
+  handNumber: number;
+  gameType: 'spades' | 'euchre';
+  trumpSuit?: Suit | null;
+  onPlayCard: (card: Card) => void;
+}) {
+  const effectiveTrump = gameType === 'spades' ? 'spades' : (trumpSuit ?? null);
+  const isEuchre = gameType === 'euchre';
+  const sorted = sortHand(cards, effectiveTrump, isEuchre);
+  const total = sorted.length;
+  const mid = (total - 1) / 2;
+
+  return (
+    <div className="flex items-end justify-center pt-1 pb-0.5">
+      {sorted.map((card, idx) => {
+        const offset = idx - mid;
+        const angle = total > 1 ? offset * (total > 9 ? 1.7 : 2.3) : 0;
+        const arcDrop = Math.abs(offset) * Math.abs(offset) * 0.55;
+
+        const isLegal =
+          isMyTurn && legalCards.some((c) => cardsEqual(c, card));
+        const isSelected = selectedCards.some((c) => cardsEqual(c, card));
+
+        const isTrumpCard =
+          effectiveTrump !== null &&
+          (isEuchre
+            ? getEffectiveSuit(card, effectiveTrump) === effectiveTrump
+            : card.suit === effectiveTrump);
+
+        let bowerBadge: 'R' | 'L' | null = null;
+        if (isEuchre && effectiveTrump && card.rank === 'J') {
+          if (card.suit === effectiveTrump) bowerBadge = 'R';
+          else if (card.suit === getSameColorSuit(effectiveTrump)) bowerBadge = 'L';
+        }
+
+        return (
+          <div
+            key={`${handNumber}-${card.rank}-${card.suit}`}
+            className="transition-all duration-150 first:ml-0 -ml-[clamp(1.8rem,6.2vw,4.5rem)] hover:z-30"
+            style={{
+              transform: `translateY(${arcDrop - (isSelected ? 18 : 0)}px) rotate(${angle}deg)`,
+              transformOrigin: 'bottom center',
+              zIndex: idx + 1,
+            }}
+          >
+            <div
+              className="animate-deal-card"
+              style={{ animationDelay: `${idx * 55}ms` }}
+            >
+              <PlayingCard
+                card={card}
+                size="lg"
+                bowerBadge={bowerBadge}
+                isTrump={isTrumpCard}
+                playable={isLegal}
+                disabled={!isMyTurn || (legalCards.length > 0 && !isLegal)}
+                onClick={() => onPlayCard(card)}
+                className={
+                  isSelected
+                    ? 'ring-3 ring-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.7)]'
+                    : isMyTurn && legalCards.length > 0 && !isLegal
+                      ? 'brightness-50 saturate-50'
+                      : ''
+                }
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function OpponentCardFan({
+  count,
+  orientation,
+  cardBackUrl,
+  revealedCards,
+  gameType = 'spades',
+  trumpSuit = null,
+}: {
+  count: number;
+  orientation: 'top' | 'left' | 'right';
+  cardBackUrl?: string | null;
+  revealedCards?: Card[];
+  gameType?: 'spades' | 'euchre';
+  trumpSuit?: Suit | null;
+}) {
+  const effectiveTrump = gameType === 'spades' ? 'spades' : trumpSuit;
+  const sortedRevealed = revealedCards
+    ? sortHand(revealedCards, effectiveTrump, gameType === 'euchre')
+    : null;
+
+  const visibleCount = sortedRevealed
+    ? sortedRevealed.length
+    : Math.min(count, 13);
+  const mid = (visibleCount - 1) / 2;
+
+  if (orientation === 'top') {
+    const angleStep = visibleCount > 9 ? 1.7 : 2.3;
+    return (
+      <div className="flex items-start justify-center pt-1 pb-2">
+        {Array.from({ length: visibleCount }, (_, i) => {
+          const offset = i - mid;
+          const arcLift = Math.abs(offset) * Math.abs(offset) * 0.55;
+          const style: React.CSSProperties = {
+            transform: `translateY(${-arcLift}px) rotate(${offset * -angleStep}deg)`,
+            transformOrigin: 'top center',
+            zIndex: i + 1,
+          };
+          if (sortedRevealed) {
+            const card = sortedRevealed[i];
+            const isTrumpCard =
+              effectiveTrump !== null &&
+              (gameType === 'euchre'
+                ? getEffectiveSuit(card, effectiveTrump) === effectiveTrump
+                : card.suit === effectiveTrump);
+            return (
+              <div
+                key={`${card.rank}-${card.suit}`}
+                className="first:ml-0 -ml-[clamp(1.8rem,6.2vw,4.5rem)]"
+                style={style}
+              >
+                <PlayingCard
+                  card={card}
+                  size="lg"
+                  isTrump={isTrumpCard}
+                  disabled
+                />
+              </div>
+            );
+          }
+          return (
+            <CardBack
+              key={i}
+              size="xs"
+              cardBackUrl={cardBackUrl}
+              className="first:ml-0 -ml-[clamp(0.55rem,1.8vw,1.25rem)]"
+              style={style}
+            />
+          );
+        })}
+      </div>
+    );
+  }
+
+  // Left (West) or Right (East) vertical fan
+  const sideAngleStep = visibleCount > 9 ? 1.7 : 2.3;
+  return (
+    <div className="flex flex-col items-center justify-center px-2">
+      {Array.from({ length: visibleCount }, (_, i) => {
+        const offset = i - mid;
+        const baseRot = orientation === 'left' ? 90 : -90;
+        const fanRot = offset * (orientation === 'left' ? sideAngleStep : -sideAngleStep);
+        const arcShift = Math.abs(offset) * Math.abs(offset) * 0.55;
+        const translateX = orientation === 'left' ? -arcShift : arcShift;
+        const style: React.CSSProperties = {
+          transform: `translateX(${translateX}px) rotate(${baseRot + fanRot}deg)`,
+          transformOrigin: orientation === 'left' ? 'left center' : 'right center',
+          zIndex: i + 1,
+        };
+        if (sortedRevealed) {
+          const card = sortedRevealed[i];
+          const isTrumpCard =
+            effectiveTrump !== null &&
+            (gameType === 'euchre'
+              ? getEffectiveSuit(card, effectiveTrump) === effectiveTrump
+              : card.suit === effectiveTrump);
+          return (
+            <div
+              key={`${card.rank}-${card.suit}`}
+              className="first:mt-0 -mt-[clamp(3.8rem,12vh,8.4rem)]"
+              style={style}
+            >
+              <PlayingCard
+                card={card}
+                size="lg"
+                isTrump={isTrumpCard}
+                disabled
+              />
+            </div>
+          );
+        }
+        return (
+          <CardBack
+            key={i}
+            size="xs"
+            cardBackUrl={cardBackUrl}
+            className="first:mt-0 -mt-[clamp(1.1rem,3.4vh,2.2rem)]"
+            style={style}
+          />
+        );
+      })}
+    </div>
+  );
+}

@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+html {
+  font-size: clamp(11.5px, 1.1vw, 19px);
+}
+
+@keyframes dealCardIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-190px) scale(0.55) rotate(-8deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes playFromSouth {
+  0% {
+    opacity: 0;
+    transform: translateY(140px) scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes playFromNorth {
+  0% {
+    opacity: 0;
+    transform: translateY(-140px) scale(0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes playFromWest {
+  0% {
+    opacity: 0;
+    transform: translateX(-150px) scale(0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes playFromEast {
+  0% {
+    opacity: 0;
+    transform: translateX(150px) scale(0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes sweepToSouth {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 170px) scale(0.35);
+  }
+}
+
+@keyframes sweepToNorth {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, -170px) scale(0.35);
+  }
+}
+
+@keyframes sweepToWest {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-180px, 0) scale(0.35);
+  }
+}
+
+@keyframes sweepToEast {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(180px, 0) scale(0.35);
+  }
+}
+
+.animate-deal-card {
+  animation: dealCardIn 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-play-south {
+  animation: playFromSouth 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.animate-play-north {
+  animation: playFromNorth 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.animate-play-west {
+  animation: playFromWest 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.animate-play-east {
+  animation: playFromEast 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-sweep-south {
+  animation: sweepToSouth 500ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.animate-sweep-north {
+  animation: sweepToNorth 500ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.animate-sweep-west {
+  animation: sweepToWest 500ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.animate-sweep-east {
+  animation: sweepToEast 500ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes redAlertFlash {
+  0%, 100% {
+    background-color: rgba(220, 38, 38, 0.06);
+  }
+  50% {
+    background-color: rgba(220, 38, 38, 0.34);
+  }
+}
+
+.animate-red-alert {
+  animation: redAlertFlash 500ms ease-in-out infinite;
+}
+
+@keyframes trainTraverse {
+  0% {
+    transform: translateX(-110vw) translateY(0);
+  }
+  25% {
+    transform: translateX(-35vw) translateY(-4px);
+  }
+  50% {
+    transform: translateX(15vw) translateY(0);
+  }
+  75% {
+    transform: translateX(65vw) translateY(-4px);
+  }
+  100% {
+    transform: translateX(120vw) translateY(0);
+  }
+}
+
+.animate-train-traverse {
+  animation: trainTraverse 9.5s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-deal-card,
+  .animate-play-south,
+  .animate-play-north,
+  .animate-play-west,
+  .animate-play-east,
+  .animate-sweep-south,
+  .animate-sweep-north,
+  .animate-sweep-west,
+  .animate-sweep-east {
+    animation: none;
+  }
+}
