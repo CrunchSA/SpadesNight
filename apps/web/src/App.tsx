@@ -1229,7 +1229,7 @@ export function App() {
           : 'min-h-dvh p-3 sm:p-6'
       }`}
     >
-      {activeVideoPopup && (
+      {activeVideoPopup && roomState?.status !== 'IN_GAME' && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <video
             key={activeVideoPopup}
@@ -1874,6 +1874,20 @@ export function App() {
 
           {/* 4-Seat Table */}
           <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden rounded-[2rem] border-4 border-amber-950/80 bg-[radial-gradient(ellipse_at_center,_rgba(6,95,70,0.68)_0%,_rgba(2,44,34,0.9)_62%,_rgba(2,24,18,0.98)_100%)] p-2 shadow-[0_24px_64px_rgba(0,0,0,0.8),inset_0_0_80px_rgba(0,0,0,0.5)] ring-1 ring-amber-400/20 sm:p-4">
+            {activeVideoPopup && (
+              <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center p-4">
+                <video
+                  key={activeVideoPopup}
+                  ref={videoPopupRef}
+                  src={activeVideoPopup}
+                  autoPlay
+                  playsInline
+                  onEnded={() => setActiveVideoPopup(null)}
+                  onError={() => setActiveVideoPopup(null)}
+                  className="max-h-[75%] w-full max-w-xl rounded-2xl border-2 border-amber-400/70 bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85)]"
+                />
+              </div>
+            )}
             {boobsPopups.length > 0 && (
               <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
                 {boobsPopups.map((p) => (
