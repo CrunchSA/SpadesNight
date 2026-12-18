@@ -43,6 +43,8 @@ interface RoomRecord {
   readyForNextHand: [boolean, boolean, boolean, boolean];
   gameState: SpadesState | EuchreState | null;
   botTimer: NodeJS.Timeout | null;
+  emptyCloseTimer: NodeJS.Timeout | null;
+  replacedPlayers: Partial<Record<SeatIndex, { userId: string; displayName: string }>>;
 }
 
 interface ReconnectEntry {
@@ -101,6 +103,8 @@ export class RoomManager {
       readyForNextHand: [false, false, false, false],
       gameState: null,
       botTimer: null,
+      emptyCloseTimer: null,
+      replacedPlayers: {},
     };
 
     this.rooms.set(roomCode, room);
@@ -130,6 +134,32 @@ export class RoomManager {
       });
   }
 
+  private hasConnectedHuman(roomCode: string): boolean {
+    for (const client of this.clients.values()) {
+      if (client.roomCode === roomCode) return true;
+    }
+    return false;
+  }
+
+  private closeRoom(roomCode: string): void {
+    const room = this.rooms.get(roomCode);
+    if (!room) return;
+    if (room.botTimer) {
+      clearTimeout(room.botTimer);
+      room.botTimer = null;
+    }
+    if (room.emptyCloseTimer) {
+      clearTimeout(room.emptyCloseTimer);
+      room.emptyCloseTimer = null;
+    }
+    for (const [token, entry] of this.reconnectTokens.entries()) {
+      if (entry.roomCode === roomCode) {
+        this.reconnectTokens.delete(token);
+      }
+    }
+    this.rooms.delete(roomCode);
+  }
+
   handleDisconnect(ws: WebSocket): void {
     const client = this.clients.get(ws);
     if (!client) return;
@@ -144,6 +174,16 @@ export class RoomManager {
         seatObj.connected = false;
       }
     }
+
+    if (!this.hasConnectedHuman(room.roomCode)) {
+      if (room.emptyCloseTimer) clearTimeout(room.emptyCloseTimer);
+      room.emptyCloseTimer = setTimeout(() => {
+        if (!this.hasConnectedHuman(room.roomCode)) {
+          this.closeRoom(room.roomCode);
+        }
+      }, 30_000);
+    }
+
     this.broadcastRoomState(room);
   }
 
@@ -192,6 +232,9 @@ export class RoomManager {
         break;
       case 'TOGGLE_BOT':
         this.onToggleBot(room, client, msg.seat, msg.enabled);
+        break;
+      case 'KICK_TO_BOT':
+        this.onKickToBot(room, client, msg.seat);
         break;
       case 'UPDATE_RULES':
         this.onUpdateRules(room, client, msg.rules);
@@ -285,6 +328,11 @@ export class RoomManager {
       return;
     }
 
+    if (room.emptyCloseTimer) {
+      clearTimeout(room.emptyCloseTimer);
+      room.emptyCloseTimer = null;
+    }
+
     let assignedSeat: SeatIndex | null = null;
     let userId = msg.userId;
     let displayName = msg.displayName;
@@ -298,6 +346,7 @@ export class RoomManager {
           const seatObj = room.seats[saved.seat];
           if (seatObj.userId === userId || seatObj.isBot || !seatObj.userId) {
             assignedSeat = saved.seat;
+            delete room.replacedPlayers[assignedSeat];
             room.seats[assignedSeat] = {
               seat: assignedSeat,
               userId,
@@ -311,17 +360,48 @@ export class RoomManager {
     }
 
     if (assignedSeat === null) {
-      // Check if user already occupies a seat
-      const existing = room.seats.find((s) => s.userId === userId);
+      // Check if user already occupies a seat (by userId, or disconnected seat with same displayName)
+      const normalizedName = displayName.trim().toLowerCase();
+      const existing =
+        room.seats.find((s) => s.userId === userId && !s.isBot) ??
+        room.seats.find(
+          (s) =>
+            !s.isBot &&
+            !s.connected &&
+            s.userId !== null &&
+            s.displayName.trim().toLowerCase() === normalizedName
+        );
       if (existing) {
+        if (existing.userId && room.hostUserId === existing.userId) {
+          room.hostUserId = userId;
+        }
         assignedSeat = existing.seat;
+        delete room.replacedPlayers[assignedSeat];
+        existing.userId = userId;
         existing.connected = true;
         existing.displayName = displayName;
       } else {
-        // Auto-claim first open seat if available (or replace a bot if in lobby)
-        const open = room.seats.find((s) => !s.userId && !s.isBot);
-        if (open) {
-          assignedSeat = open.seat;
+        // Check if this player was previously disconnected and temporarily replaced by a bot
+        const replacedEntry = Object.entries(room.replacedPlayers).find(
+          ([seatKey, info]) => {
+            if (!info) return false;
+            const seatObj = room.seats[Number(seatKey) as SeatIndex];
+            if (!seatObj.isBot) return false;
+            return (
+              info.userId === userId ||
+              info.displayName.trim().toLowerCase() === normalizedName
+            );
+          }
+        );
+
+        if (replacedEntry) {
+          const reclaimedSeat = Number(replacedEntry[0]) as SeatIndex;
+          const oldInfo = replacedEntry[1]!;
+          if (room.hostUserId === oldInfo.userId) {
+            room.hostUserId = userId;
+          }
+          delete room.replacedPlayers[reclaimedSeat];
+          assignedSeat = reclaimedSeat;
           room.seats[assignedSeat] = {
             seat: assignedSeat,
             userId,
@@ -329,6 +409,19 @@ export class RoomManager {
             isBot: false,
             connected: true,
           };
+        } else {
+          // Auto-claim first open seat if available
+          const open = room.seats.find((s) => !s.userId && !s.isBot);
+          if (open) {
+            assignedSeat = open.seat;
+            room.seats[assignedSeat] = {
+              seat: assignedSeat,
+              userId,
+              displayName,
+              isBot: false,
+              connected: true,
+            };
+          }
         }
       }
     }
@@ -373,6 +466,7 @@ export class RoomManager {
       room.seats[client.seat] = emptySeat(client.seat);
     }
 
+    delete room.replacedPlayers[targetSeat];
     room.seats[targetSeat] = {
       seat: targetSeat,
       userId: client.userId,
@@ -381,6 +475,12 @@ export class RoomManager {
       connected: true,
     };
     client.seat = targetSeat;
+
+    for (const entry of this.reconnectTokens.values()) {
+      if (entry.roomCode === room.roomCode && entry.userId === client.userId) {
+        entry.seat = targetSeat;
+      }
+    }
 
     this.broadcastRoomState(room);
   }
@@ -410,6 +510,12 @@ export class RoomManager {
         });
         return;
       }
+      if (target.userId && !target.isBot && !target.connected) {
+        room.replacedPlayers[seat] = {
+          userId: target.userId,
+          displayName: target.displayName,
+        };
+      }
       room.seats[seat] = {
         seat,
         userId: `bot-${seat}`,
@@ -418,8 +524,70 @@ export class RoomManager {
         connected: true,
       };
     } else if (target.isBot) {
+      delete room.replacedPlayers[seat];
       room.seats[seat] = emptySeat(seat);
     }
+
+    this.broadcastRoomState(room);
+    if (room.status === 'IN_GAME') {
+      this.scheduleBotTurnIfNeeded(room);
+    }
+  }
+
+  private onKickToBot(
+    room: RoomRecord,
+    client: ConnectedClient,
+    seat: SeatIndex
+  ): void {
+    if (room.hostUserId !== client.userId) {
+      this.send(client.ws, {
+        type: 'ERROR',
+        code: 'NOT_HOST',
+        message: 'Only the room host can kick players',
+      });
+      return;
+    }
+
+    if (seat === client.seat) {
+      this.send(client.ws, {
+        type: 'ERROR',
+        code: 'CANNOT_KICK_SELF',
+        message: 'You cannot kick yourself',
+      });
+      return;
+    }
+
+    const target = room.seats[seat];
+    if (target.userId && !target.isBot) {
+      for (const [peerWs, peer] of this.clients.entries()) {
+        if (peer.roomCode === room.roomCode && peer.userId === target.userId) {
+          this.send(peerWs, {
+            type: 'ERROR',
+            code: 'KICKED',
+            message: 'You were removed from the table by the host',
+          });
+          this.clients.delete(peerWs);
+          peerWs.close();
+        }
+      }
+      for (const [token, entry] of this.reconnectTokens.entries()) {
+        if (
+          entry.roomCode === room.roomCode &&
+          entry.userId === target.userId
+        ) {
+          this.reconnectTokens.delete(token);
+        }
+      }
+    }
+
+    delete room.replacedPlayers[seat];
+    room.seats[seat] = {
+      seat,
+      userId: `bot-${seat}`,
+      displayName: `Bot (${SEAT_NAMES[seat]})`,
+      isBot: true,
+      connected: true,
+    };
 
     this.broadcastRoomState(room);
     if (room.status === 'IN_GAME') {

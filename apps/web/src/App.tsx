@@ -202,6 +202,9 @@ export function App() {
   const [activeVideoPopup, setActiveVideoPopup] = useState<string | null>(null);
   const videoPopupRef = useRef<HTMLVideoElement | null>(null);
   const [mobileTab, setMobileTab] = useState<'table' | 'soundboard'>('table');
+  const [dismissedDisconnectSeats, setDismissedDisconnectSeats] = useState<
+    Record<number, string>
+  >({});
   const [goUnderSelected, setGoUnderSelected] = useState<Card[]>([]);
   const [goAloneChecked, setGoAloneChecked] = useState(false);
   const [claimAnim, setClaimAnim] = useState<{
@@ -360,6 +363,24 @@ export function App() {
   }, []);
 
   const game = roomState?.gameState ?? null;
+
+  useEffect(() => {
+    if (!roomState) {
+      setDismissedDisconnectSeats({});
+      return;
+    }
+    setDismissedDisconnectSeats((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const s of roomState.seats) {
+        if (next[s.seat] && (s.connected || s.isBot || !s.userId)) {
+          delete next[s.seat];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [roomState]);
   const nsTeamName = `${roomState?.seats[0]?.displayName ?? 'Player 1'} & ${roomState?.seats[2]?.displayName ?? 'Player 3'}`;
   const ewTeamName = `${roomState?.seats[1]?.displayName ?? 'Player 2'} & ${roomState?.seats[3]?.displayName ?? 'Player 4'}`;
   const isMyTurn = game ? game.currentTurn === roomState?.mySeat : false;
@@ -720,8 +741,16 @@ export function App() {
     preloadAllCardImages();
     const match = window.location.pathname.match(/^\/room\/([A-Za-z0-9]+)$/);
     if (match) {
-      setJoinCode(match[1].toUpperCase());
+      const code = match[1].toUpperCase();
+      setJoinCode(code);
+      if (
+        session &&
+        localStorage.getItem(`spadesnight_reconnect_${code}`)
+      ) {
+        connectToRoom(code, session);
+      }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleCreateRoom = async () => {
@@ -1468,6 +1497,15 @@ export function App() {
           >
             Copy Invite Link
           </button>
+          {!connected && session && (
+            <button
+              type="button"
+              onClick={() => connectToRoom(roomState.roomCode, session)}
+              className="cursor-pointer rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 shadow hover:bg-amber-400"
+            >
+              Rejoin Seat
+            </button>
+          )}
           <span
             className={`h-2.5 w-2.5 rounded-full ${
               connected ? 'bg-emerald-400' : 'bg-rose-500'
@@ -1490,6 +1528,61 @@ export function App() {
           </button>
         </div>
       )}
+
+      {roomState.seats
+        .filter(
+          (s) =>
+            Boolean(s.userId) &&
+            !s.isBot &&
+            !s.connected &&
+            s.userId !== session?.userId &&
+            dismissedDisconnectSeats[s.seat] !== s.userId
+        )
+        .map((s) => (
+          <div
+            key={`dc-${s.seat}`}
+            className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-950/80 px-3.5 py-2 text-xs text-amber-100 shadow-lg"
+          >
+            <div>
+              <span className="font-bold text-amber-300">{s.displayName}</span>{' '}
+              disconnected.{' '}
+              <span className="text-amber-200/80">
+                {isHost
+                  ? 'Wait for them to rejoin or replace them with a bot?'
+                  : 'Waiting for them to rejoin (or for the host to replace with a bot).'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {isHost && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    sendMessage({
+                      type: 'TOGGLE_BOT',
+                      seat: s.seat,
+                      enabled: true,
+                    })
+                  }
+                  className="cursor-pointer rounded-lg bg-rose-600 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-500"
+                >
+                  Replace with Bot
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  setDismissedDisconnectSeats((prev) => ({
+                    ...prev,
+                    [s.seat]: s.userId!,
+                  }))
+                }
+                className="cursor-pointer rounded-lg bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+              >
+                Wait
+              </button>
+            </div>
+          </div>
+        ))}
 
       {roomState.status === 'LOBBY' && (
         <div className="mx-auto mt-6 w-full max-w-4xl rounded-3xl border border-amber-400/20 bg-slate-900/90 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.75)] ring-1 ring-white/10 backdrop-blur-md">
@@ -1607,6 +1700,28 @@ export function App() {
                           className="rounded bg-slate-800 px-2.5 py-1 text-xs hover:bg-slate-700"
                         >
                           Sit
+                        </button>
+                      )}
+                      {isHost && !isMe && occ.userId && !occ.isBot && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            occ.connected
+                              ? sendMessage({ type: 'KICK_TO_BOT', seat: s })
+                              : sendMessage({
+                                  type: 'TOGGLE_BOT',
+                                  seat: s,
+                                  enabled: true,
+                                })
+                          }
+                          className="cursor-pointer rounded bg-rose-700/80 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-600"
+                          title={
+                            occ.connected
+                              ? `Kick ${occ.displayName} and replace with a bot`
+                              : `Replace disconnected ${occ.displayName} with a bot`
+                          }
+                        >
+                          {occ.connected ? 'Kick → Bot' : 'Replace w/ Bot'}
                         </button>
                       )}
                       {isHost && (!occ.userId || occ.isBot) && (
@@ -1914,6 +2029,31 @@ export function App() {
                       >
                         Nudge
                       </button>
+                      {isHost && northSeat.userId && !northSeat.isBot && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            northSeat.connected
+                              ? sendMessage({
+                                  type: 'KICK_TO_BOT',
+                                  seat: northSeat.seat,
+                                })
+                              : sendMessage({
+                                  type: 'TOGGLE_BOT',
+                                  seat: northSeat.seat,
+                                  enabled: true,
+                                })
+                          }
+                          className="ml-1 cursor-pointer rounded bg-rose-700/85 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-rose-600"
+                          title={
+                            northSeat.connected
+                              ? `Kick ${northSeat.displayName} and replace with a bot`
+                              : `Replace disconnected ${northSeat.displayName} with a bot`
+                          }
+                        >
+                          {northSeat.connected ? 'Kick' : '→ Bot'}
+                        </button>
+                      )}
                     </div>
                     <OpponentCardFan
                       count={game.handCounts[northSeat.seat]}
@@ -2021,19 +2161,46 @@ export function App() {
                         <div className="text-emerald-300">
                           {bidText ? `${bidText} • ` : ''}Won: {won}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            sendMessage({
-                              type: 'NUDGE_PLAYER',
-                              targetSeat: westSeat.seat,
-                            })
-                          }
-                          className="mt-1 cursor-pointer rounded bg-amber-600/80 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-500"
-                          title={`Nudge ${westSeat.displayName}`}
-                        >
-                          Nudge
-                        </button>
+                        <div className="mt-1 flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              sendMessage({
+                                type: 'NUDGE_PLAYER',
+                                targetSeat: westSeat.seat,
+                              })
+                            }
+                            className="cursor-pointer rounded bg-amber-600/80 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-500"
+                            title={`Nudge ${westSeat.displayName}`}
+                          >
+                            Nudge
+                          </button>
+                          {isHost && westSeat.userId && !westSeat.isBot && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                westSeat.connected
+                                  ? sendMessage({
+                                      type: 'KICK_TO_BOT',
+                                      seat: westSeat.seat,
+                                    })
+                                  : sendMessage({
+                                      type: 'TOGGLE_BOT',
+                                      seat: westSeat.seat,
+                                      enabled: true,
+                                    })
+                              }
+                              className="cursor-pointer rounded bg-rose-700/85 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-rose-600"
+                              title={
+                                westSeat.connected
+                                  ? `Kick ${westSeat.displayName} and replace with a bot`
+                                  : `Replace disconnected ${westSeat.displayName} with a bot`
+                              }
+                            >
+                              {westSeat.connected ? 'Kick' : '→ Bot'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <TrickStack
                         count={won}
@@ -2648,19 +2815,46 @@ export function App() {
                         <div className="text-emerald-300">
                           {bidText ? `${bidText} • ` : ''}Won: {won}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            sendMessage({
-                              type: 'NUDGE_PLAYER',
-                              targetSeat: eastSeat.seat,
-                            })
-                          }
-                          className="mt-1 cursor-pointer rounded bg-amber-600/80 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-500"
-                          title={`Nudge ${eastSeat.displayName}`}
-                        >
-                          Nudge
-                        </button>
+                        <div className="mt-1 flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              sendMessage({
+                                type: 'NUDGE_PLAYER',
+                                targetSeat: eastSeat.seat,
+                              })
+                            }
+                            className="cursor-pointer rounded bg-amber-600/80 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-amber-500"
+                            title={`Nudge ${eastSeat.displayName}`}
+                          >
+                            Nudge
+                          </button>
+                          {isHost && eastSeat.userId && !eastSeat.isBot && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                eastSeat.connected
+                                  ? sendMessage({
+                                      type: 'KICK_TO_BOT',
+                                      seat: eastSeat.seat,
+                                    })
+                                  : sendMessage({
+                                      type: 'TOGGLE_BOT',
+                                      seat: eastSeat.seat,
+                                      enabled: true,
+                                    })
+                              }
+                              className="cursor-pointer rounded bg-rose-700/85 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-rose-600"
+                              title={
+                                eastSeat.connected
+                                  ? `Kick ${eastSeat.displayName} and replace with a bot`
+                                  : `Replace disconnected ${eastSeat.displayName} with a bot`
+                              }
+                            >
+                              {eastSeat.connected ? 'Kick' : '→ Bot'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <TrickStack
                         count={won}

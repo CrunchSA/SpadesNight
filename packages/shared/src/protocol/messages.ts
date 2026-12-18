@@ -61,6 +61,7 @@ export type ClientMessage =
     }
   | { type: 'CLAIM_SEAT'; seat: SeatIndex }
   | { type: 'TOGGLE_BOT'; seat: SeatIndex; enabled: boolean }
+  | { type: 'KICK_TO_BOT'; seat: SeatIndex }
   | { type: 'UPDATE_RULES'; rules: GameRulesConfig }
   | { type: 'START_GAME' }
   | { type: 'NEXT_HAND' }
