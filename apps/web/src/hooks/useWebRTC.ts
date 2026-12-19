@@ -117,8 +117,19 @@ export function useWebRTC(
       };
 
       pc.ontrack = (event) => {
-        const stream = event.streams[0] ?? new MediaStream([event.track]);
-        setRemoteStreams((prev) => ({ ...prev, [peerUserId]: stream }));
+        setRemoteStreams((prev) => {
+          const existing = prev[peerUserId];
+          const tracks = existing ? [...existing.getTracks()] : [];
+          const incoming = event.streams[0]
+            ? event.streams[0].getTracks()
+            : [event.track];
+          for (const t of incoming) {
+            if (!tracks.some((ex) => ex.id === t.id)) {
+              tracks.push(t);
+            }
+          }
+          return { ...prev, [peerUserId]: new MediaStream(tracks) };
+        });
       };
 
       return pc;
@@ -210,8 +221,9 @@ export function useWebRTC(
         if (pc.getTransceivers().length === 0) {
           pc.addTransceiver('video', { direction: 'sendrecv' });
           pc.addTransceiver('audio', { direction: 'sendrecv' });
+        } else {
+          void sendOffer(peerId, pc);
         }
-        void sendOffer(peerId, pc);
       }
     }
   }, [roomState, myUserId, createPeer, sendOffer]);

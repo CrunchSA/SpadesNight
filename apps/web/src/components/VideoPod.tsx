@@ -20,17 +20,20 @@ export function VideoPod({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [locallyMuted, setLocallyMuted] = useState(false);
 
+  const hasVideo = Boolean(stream && camEnabled && stream.getVideoTracks().length > 0);
+
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
     if (stream) {
-      el.srcObject = stream;
+      if (el.srcObject !== stream) {
+        el.srcObject = stream;
+      }
+      void el.play().catch(() => {});
     } else {
       el.srcObject = null;
     }
-  }, [stream]);
-
-  const hasVideo = Boolean(stream && camEnabled && stream.getVideoTracks().length > 0);
+  }, [stream, hasVideo]);
   const initials = displayName
     .split(/\s+/)
     .map((p) => p[0])
