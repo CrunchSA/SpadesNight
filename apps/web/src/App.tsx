@@ -3364,6 +3364,63 @@ export function App() {
                     {(() => {
                       let runningNS = 0;
                       let runningEW = 0;
+                      const renderSpadesEvents = (
+                        h: Extract<
+                          (typeof game.handHistory)[number],
+                          { bids: unknown }
+                        >,
+                        seats: [0 | 1 | 2 | 3, 0 | 1 | 2 | 3],
+                        side: 'NS' | 'EW'
+                      ) => {
+                        const badges: Array<{
+                          key: string;
+                          label: string;
+                          cls: string;
+                        }> = [];
+                        for (const s of seats) {
+                          const name = roomState.seats[s]?.displayName ?? SEAT_NAMES[s];
+                          const isBlind = h.blindNil[s];
+                          const isNil = isBlind || h.bids[s] === 0;
+                          if (isNil) {
+                            const won = h.tricksTaken[s] === 0;
+                            badges.push({
+                              key: `nil-${s}`,
+                              label: `${name}: ${isBlind ? 'Blind Nil' : 'Nil'} ${won ? 'Won' : 'Lost'}`,
+                              cls: won
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                : 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+                            });
+                          }
+                        }
+                        const teamBid = h.bids[seats[0]] + h.bids[seats[1]];
+                        const teamTricks =
+                          h.tricksTaken[seats[0]] + h.tricksTaken[seats[1]];
+                        if (teamBid >= 10) {
+                          const made = teamTricks >= teamBid;
+                          badges.push({
+                            key: 'ten200',
+                            label: made ? '10-for-200 Made' : '10-for-200 Set',
+                            cls: made
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                              : 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+                          });
+                        } else if (teamBid > 0 && teamTricks < teamBid) {
+                          badges.push({
+                            key: 'set',
+                            label: 'Set',
+                            cls: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+                          });
+                        }
+                        if (h.bagPenaltyTriggered[side]) {
+                          badges.push({
+                            key: 'bagout',
+                            label: 'Bag Out (-100)',
+                            cls: 'bg-orange-500/20 text-orange-300 border-orange-500/40',
+                          });
+                        }
+                        return badges;
+                      };
+
                       return game.gameType === 'spades'
                         ? game.handHistory.map((h) => {
                             runningNS += h.pointsDelta.NS;
@@ -3372,17 +3429,38 @@ export function App() {
                             const nsTricks = h.tricksTaken[0] + h.tricksTaken[2];
                             const ewBid = h.bids[1] + h.bids[3];
                             const ewTricks = h.tricksTaken[1] + h.tricksTaken[3];
+                            const nsBadges = renderSpadesEvents(h, [0, 2], 'NS');
+                            const ewBadges = renderSpadesEvents(h, [1, 3], 'EW');
                             return (
                               <tr key={h.handNumber}>
                                 <td className="py-2 pr-3 font-semibold">
                                   #{h.handNumber}
                                 </td>
                                 <td className="py-2 pr-3 text-slate-300">
-                                  Bid {nsBid} / Won {nsTricks}
-                                  {h.bagsDelta.NS > 0 && ` (+${h.bagsDelta.NS}b)`}
-                                  {h.bagPenaltyTriggered.NS && ' (-100 bag)'}
+                                  <div>
+                                    Bid {nsBid} / Won {nsTricks}
+                                    {h.bagsDelta.NS > 0 && ` (+${h.bagsDelta.NS}b)`}
+                                  </div>
+                                  {nsBadges.length > 0 && (
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {nsBadges.map((b) => (
+                                        <span
+                                          key={b.key}
+                                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${b.cls}`}
+                                        >
+                                          {b.label}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
                                 </td>
-                                <td className="py-2 pr-3 font-semibold text-emerald-400">
+                                <td
+                                  className={`py-2 pr-3 font-semibold ${
+                                    h.pointsDelta.NS < 0
+                                      ? 'text-rose-400'
+                                      : 'text-emerald-400'
+                                  }`}
+                                >
                                   {h.pointsDelta.NS >= 0
                                     ? `+${h.pointsDelta.NS}`
                                     : h.pointsDelta.NS}
@@ -3391,11 +3469,30 @@ export function App() {
                                   {runningNS}
                                 </td>
                                 <td className="py-2 pr-3 text-slate-300">
-                                  Bid {ewBid} / Won {ewTricks}
-                                  {h.bagsDelta.EW > 0 && ` (+${h.bagsDelta.EW}b)`}
-                                  {h.bagPenaltyTriggered.EW && ' (-100 bag)'}
+                                  <div>
+                                    Bid {ewBid} / Won {ewTricks}
+                                    {h.bagsDelta.EW > 0 && ` (+${h.bagsDelta.EW}b)`}
+                                  </div>
+                                  {ewBadges.length > 0 && (
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {ewBadges.map((b) => (
+                                        <span
+                                          key={b.key}
+                                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${b.cls}`}
+                                        >
+                                          {b.label}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
                                 </td>
-                                <td className="py-2 pr-3 font-semibold text-sky-400">
+                                <td
+                                  className={`py-2 pr-3 font-semibold ${
+                                    h.pointsDelta.EW < 0
+                                      ? 'text-rose-400'
+                                      : 'text-sky-400'
+                                  }`}
+                                >
                                   {h.pointsDelta.EW >= 0
                                     ? `+${h.pointsDelta.EW}`
                                     : h.pointsDelta.EW}
@@ -3409,6 +3506,52 @@ export function App() {
                         : game.handHistory.map((h) => {
                             runningNS += h.pointsDelta.NS;
                             runningEW += h.pointsDelta.EW;
+                            const callerName =
+                              roomState.seats[h.callingSeat]?.displayName ??
+                              SEAT_NAMES[h.callingSeat];
+                            const renderEuchreSide = (side: 'NS' | 'EW') => {
+                              const isMaker = h.makerTeam === side;
+                              const badges: Array<{
+                                key: string;
+                                label: string;
+                                cls: string;
+                              }> = [];
+                              if (isMaker) {
+                                badges.push({
+                                  key: 'maker',
+                                  label: h.goingAlone
+                                    ? `${callerName}: Alone`
+                                    : `${callerName}: Maker`,
+                                  cls: h.goingAlone
+                                    ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+                                    : 'bg-slate-700/60 text-slate-200 border-slate-600',
+                                });
+                                if (h.wasEuchred) {
+                                  badges.push({
+                                    key: 'euchred',
+                                    label: 'Euchred',
+                                    cls: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+                                  });
+                                } else if (h.wasMarch) {
+                                  badges.push({
+                                    key: 'march',
+                                    label: h.goingAlone
+                                      ? 'Loner March (+4)'
+                                      : 'March (+2)',
+                                    cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+                                  });
+                                }
+                              } else if (h.wasEuchred) {
+                                badges.push({
+                                  key: 'euchre-win',
+                                  label: 'Euchre! (+2)',
+                                  cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+                                });
+                              }
+                              return badges;
+                            };
+                            const nsBadges = renderEuchreSide('NS');
+                            const ewBadges = renderEuchreSide('EW');
                             return (
                               <tr key={h.handNumber}>
                                 <td className="py-2 pr-3 font-semibold">
@@ -3421,11 +3564,19 @@ export function App() {
                                   )
                                 </td>
                                 <td className="py-2 pr-3 text-slate-300">
-                                  Won {h.tricksTaken.NS}
-                                  {h.makerTeam === 'NS' &&
-                                    (h.goingAlone ? ' • Maker (Alone)' : ' • Maker')}
-                                  {h.makerTeam === 'NS' && h.wasEuchred && ' • Euchred'}
-                                  {h.makerTeam === 'NS' && h.wasMarch && ' • March'}
+                                  <div>Won {h.tricksTaken.NS}</div>
+                                  {nsBadges.length > 0 && (
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {nsBadges.map((b) => (
+                                        <span
+                                          key={b.key}
+                                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${b.cls}`}
+                                        >
+                                          {b.label}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="py-2 pr-3 font-semibold text-emerald-400">
                                   +{h.pointsDelta.NS}
@@ -3434,11 +3585,19 @@ export function App() {
                                   {runningNS}
                                 </td>
                                 <td className="py-2 pr-3 text-slate-300">
-                                  Won {h.tricksTaken.EW}
-                                  {h.makerTeam === 'EW' &&
-                                    (h.goingAlone ? ' • Maker (Alone)' : ' • Maker')}
-                                  {h.makerTeam === 'EW' && h.wasEuchred && ' • Euchred'}
-                                  {h.makerTeam === 'EW' && h.wasMarch && ' • March'}
+                                  <div>Won {h.tricksTaken.EW}</div>
+                                  {ewBadges.length > 0 && (
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {ewBadges.map((b) => (
+                                        <span
+                                          key={b.key}
+                                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${b.cls}`}
+                                        >
+                                          {b.label}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="py-2 pr-3 font-semibold text-sky-400">
                                   +{h.pointsDelta.EW}
