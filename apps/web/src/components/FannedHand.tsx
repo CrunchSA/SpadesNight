@@ -1,5 +1,6 @@
 import {
   Card,
+  CardBackId,
   cardsEqual,
   getEffectiveSuit,
   getSameColorSuit,
@@ -131,6 +132,7 @@ export function OpponentCardFan({
   count,
   orientation,
   cardBackUrl,
+  cardBackDesign,
   revealedCards,
   gameType = 'spades',
   trumpSuit = null,
@@ -138,6 +140,7 @@ export function OpponentCardFan({
   count: number;
   orientation: 'top' | 'left' | 'right';
   cardBackUrl?: string | null;
+  cardBackDesign?: CardBackId;
   revealedCards?: Card[];
   gameType?: 'spades' | 'euchre';
   trumpSuit?: Suit | null;
@@ -191,6 +194,7 @@ export function OpponentCardFan({
               key={i}
               size="xs"
               cardBackUrl={cardBackUrl}
+              cardBackDesign={cardBackDesign}
               className="first:ml-0 -ml-[clamp(0.55rem,1.8vw,1.25rem)]"
               style={style}
             />
@@ -242,6 +246,7 @@ export function OpponentCardFan({
             key={i}
             size="xs"
             cardBackUrl={cardBackUrl}
+            cardBackDesign={cardBackDesign}
             className="first:mt-0 -mt-[clamp(1.1rem,3.4vh,2.2rem)]"
             style={style}
           />

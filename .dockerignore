@@ -8,4 +8,5 @@ dist
 .env
 *.log
 /media
+/data
 .DS_Store

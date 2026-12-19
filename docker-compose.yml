@@ -8,6 +8,9 @@ services:
       NODE_ENV: production
       PORT: 3001
       HOST: 0.0.0.0
+      DATA_DIR: /app/data
+    volumes:
+      - ${DATA_PATH:-./data}:/app/data
     expose:
       - "3001"
     healthcheck:

@@ -48,6 +48,7 @@ export interface ProjectedRoomState {
   mySeat: SeatIndex | null;
   hasBots: boolean;
   readyForNextHand: [boolean, boolean, boolean, boolean];
+  lastCompletedGameId?: string | null;
   gameState: ProjectedGameState | null;
 }
 

@@ -1,9 +1,11 @@
-import { Card, Rank } from '@spades-night/shared';
+import { Card, CardBackId, Rank } from '@spades-night/shared';
+import { CARD_BACK_STYLES } from '../theme/tableThemes';
 
 interface PlayingCardProps {
   card?: Card;
   faceDown?: boolean;
   cardBackUrl?: string | null;
+  cardBackDesign?: CardBackId;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   bowerBadge?: 'R' | 'L' | null;
   isTrump?: boolean;
@@ -61,20 +63,27 @@ export function preloadAllCardImages(): void {
 export function CardBack({
   size = 'sm',
   cardBackUrl,
+  cardBackDesign = 'royal',
   className = '',
   style,
 }: {
   size?: 'xs' | 'sm' | 'md' | 'lg';
   cardBackUrl?: string | null;
+  cardBackDesign?: CardBackId;
   className?: string;
   style?: React.CSSProperties;
 }) {
+  const showCustom = cardBackDesign === 'custom' && Boolean(cardBackUrl);
+  const designKey: Exclude<CardBackId, 'custom'> =
+    cardBackDesign === 'custom' ? 'royal' : cardBackDesign;
+  const design = CARD_BACK_STYLES[designKey] ?? CARD_BACK_STYLES.royal;
+
   return (
     <div
       style={style}
       className={`relative overflow-hidden border-2 border-white/90 bg-slate-900 shadow-[0_6px_16px_rgba(0,0,0,0.55)] select-none ${SIZE_CLASSES[size]} ${className}`}
     >
-      {cardBackUrl ? (
+      {showCustom && cardBackUrl ? (
         <img
           src={cardBackUrl}
           alt="Card back"
@@ -82,16 +91,17 @@ export function CardBack({
           draggable={false}
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-900 via-blue-950 to-slate-950 p-1">
+        <div
+          className={`flex h-full w-full items-center justify-center p-1 ${design.bgClass}`}
+        >
           <div
-            className="flex h-full w-full items-center justify-center rounded border border-amber-400/50"
+            className={`flex h-full w-full items-center justify-center rounded border ${design.borderClass}`}
             style={{
-              backgroundImage:
-                'radial-gradient(circle at 1px 1px, rgba(251,191,36,0.22) 1px, transparent 0)',
+              backgroundImage: `radial-gradient(circle at 1px 1px, ${design.patternColor} 1px, transparent 0)`,
               backgroundSize: '6px 6px',
             }}
           >
-            <div className="h-3 w-3 rotate-45 rounded-[2px] border border-amber-300/70 bg-amber-400/20" />
+            <div className={`h-3 w-3 ${design.centerClass}`} />
           </div>
         </div>
       )}
@@ -103,6 +113,7 @@ export function PlayingCard({
   card,
   faceDown = false,
   cardBackUrl,
+  cardBackDesign,
   size = 'lg',
   bowerBadge = null,
   isTrump = false,
@@ -117,6 +128,7 @@ export function PlayingCard({
       <CardBack
         size={size}
         cardBackUrl={cardBackUrl}
+        cardBackDesign={cardBackDesign}
         className={className}
         style={style}
       />

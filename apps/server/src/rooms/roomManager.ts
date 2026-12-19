@@ -5,10 +5,13 @@ import {
   applyEuchreAction,
   applySpadesAction,
   ClientMessage,
+  createEmptyCardDistribution,
   DEFAULT_EUCHRE_RULES,
   DEFAULT_SPADES_RULES,
   EuchreAction,
   EuchreState,
+  GamePlayerRecord,
+  GameRecord,
   GameRulesConfig,
   GameRulesSchema,
   projectGameStateForSeat,
@@ -25,6 +28,7 @@ import {
   startSpadesGame,
 } from '@spades-night/shared';
 import { chooseEuchreBotAction, chooseSpadesBotAction } from '../bots/botAI.js';
+import { addCardsToDistribution, ProfileStore } from '../storage/profileStore.js';
 
 interface ConnectedClient {
   ws: WebSocket;
@@ -46,6 +50,10 @@ interface RoomRecord {
   emptyCloseTimer: NodeJS.Timeout | null;
   replacedPlayers: Partial<Record<SeatIndex, { userId: string; displayName: string }>>;
   mediaStates: Map<string, { camEnabled: boolean; micEnabled: boolean }>;
+  recordedHandsCount: number;
+  recordedGameOver: boolean;
+  lastCompletedGameId: string | null;
+  currentGamePlayers: GamePlayerRecord[];
 }
 
 interface ReconnectEntry {
@@ -79,6 +87,8 @@ export class RoomManager {
   private clients = new Map<WebSocket, ConnectedClient>();
   private reconnectTokens = new Map<string, ReconnectEntry>();
 
+  constructor(private readonly profileStore?: ProfileStore) {}
+
   createRoom(
     hostUserId: string,
     gameType: 'spades' | 'euchre' = 'spades',
@@ -107,6 +117,10 @@ export class RoomManager {
       emptyCloseTimer: null,
       replacedPlayers: {},
       mediaStates: new Map(),
+      recordedHandsCount: 0,
+      recordedGameOver: false,
+      lastCompletedGameId: null,
+      currentGamePlayers: [],
     };
 
     this.rooms.set(roomCode, room);
@@ -661,6 +675,27 @@ export class RoomManager {
 
     room.status = 'IN_GAME';
     room.readyForNextHand = [false, false, false, false];
+    room.recordedHandsCount = 0;
+    room.recordedGameOver = false;
+    room.lastCompletedGameId = null;
+    room.currentGamePlayers = ALL_SEATS.map((s) => ({
+      seat: s,
+      profileId: room.seats[s].isBot ? null : room.seats[s].userId,
+      displayName: room.seats[s].displayName,
+      isBot: room.seats[s].isBot,
+      team: s === 0 || s === 2 ? 'NS' : 'EW',
+      tricksWon: 0,
+      totalBid: 0,
+      nilAttempted: 0,
+      nilMade: 0,
+      blindNilAttempted: 0,
+      blindNilMade: 0,
+      makersAttempted: 0,
+      makersMade: 0,
+      lonersAttempted: 0,
+      lonersMade: 0,
+      cardDistribution: createEmptyCardDistribution(),
+    }));
     const initialDealer = crypto.randomInt(4) as SeatIndex;
     room.gameState =
       room.rules.gameType === 'euchre'
@@ -791,7 +826,117 @@ export class RoomManager {
     }, delayMs);
   }
 
+  private recordProgressIfNeeded(room: RoomRecord): void {
+    const gs = room.gameState;
+    if (!gs) return;
+
+    if (
+      (gs.phase === 'HAND_COMPLETE' || gs.phase === 'GAME_OVER') &&
+      gs.handHistory.length > room.recordedHandsCount
+    ) {
+      room.recordedHandsCount = gs.handHistory.length;
+
+      // Sync latest seat identities in case a disconnected player rejoined or was replaced by a bot
+      for (const s of ALL_SEATS) {
+        const gp = room.currentGamePlayers[s];
+        const occ = room.seats[s];
+        if (gp) {
+          gp.displayName = occ.displayName;
+          gp.isBot = occ.isBot;
+          gp.profileId = occ.isBot ? null : occ.userId;
+        }
+      }
+
+      if (gs.gameType === 'spades') {
+        const summary = gs.handHistory[gs.handHistory.length - 1];
+        for (const s of ALL_SEATS) {
+          const gp = room.currentGamePlayers[s];
+          if (!gp) continue;
+          const bid = summary.bids[s];
+          const tricks = summary.tricksTaken[s];
+          gp.tricksWon += tricks;
+          gp.totalBid += bid;
+          if (summary.blindNil[s]) {
+            gp.blindNilAttempted += 1;
+            if (tricks === 0) gp.blindNilMade += 1;
+          } else if (bid === 0) {
+            gp.nilAttempted += 1;
+            if (tricks === 0) gp.nilMade += 1;
+          }
+          addCardsToDistribution(gp.cardDistribution, gs.startingHands[s]);
+        }
+
+        this.profileStore?.recordSpadesHand({
+          seats: ALL_SEATS.map((s) => ({
+            seat: s,
+            profileId: room.seats[s].isBot ? null : room.seats[s].userId,
+            displayName: room.seats[s].displayName,
+            isBot: room.seats[s].isBot,
+            startingHand: gs.startingHands[s],
+          })),
+          summary,
+          claimedBySeat: gs.lastClaim?.seat ?? null,
+        });
+      } else {
+        const summary = gs.handHistory[gs.handHistory.length - 1];
+        for (const s of ALL_SEATS) {
+          const gp = room.currentGamePlayers[s];
+          if (!gp) continue;
+          const teamSide = s === 0 || s === 2 ? 'NS' : 'EW';
+          gp.tricksWon += summary.tricksTaken[teamSide];
+          if (summary.makerTeam === teamSide) {
+            gp.makersAttempted += 1;
+            if (!summary.wasEuchred) gp.makersMade += 1;
+            if (summary.goingAlone) {
+              gp.lonersAttempted += 1;
+              if (summary.wasMarch) gp.lonersMade += 1;
+            }
+          }
+          addCardsToDistribution(gp.cardDistribution, gs.startingHands[s]);
+        }
+
+        this.profileStore?.recordEuchreHand({
+          seats: ALL_SEATS.map((s) => ({
+            seat: s,
+            profileId: room.seats[s].isBot ? null : room.seats[s].userId,
+            displayName: room.seats[s].displayName,
+            isBot: room.seats[s].isBot,
+            startingHand: gs.startingHands[s],
+          })),
+          summary,
+          wentUnderSeats: gs.wentUnderSeats,
+        });
+      }
+    }
+
+    if (gs.phase === 'GAME_OVER' && !room.recordedGameOver) {
+      room.recordedGameOver = true;
+      const record: GameRecord = {
+        id: crypto.randomUUID(),
+        roomCode: room.roomCode,
+        gameType: gs.gameType,
+        completedAt: new Date().toISOString(),
+        winnerTeam: gs.winner ?? (gs.scores.NS >= gs.scores.EW ? 'NS' : 'EW'),
+        finalScores: { ...gs.scores },
+        finalBags: gs.gameType === 'spades' ? { ...gs.bags } : undefined,
+        handCount: gs.handHistory.length,
+        players: room.currentGamePlayers.map((p) => ({
+          ...p,
+          cardDistribution: {
+            cardsDealt: p.cardDistribution.cardsDealt,
+            suitCounts: { ...p.cardDistribution.suitCounts },
+            rankCounts: { ...p.cardDistribution.rankCounts },
+          },
+        })),
+        handHistory: [...gs.handHistory],
+      };
+      this.profileStore?.recordCompletedGame(record);
+      room.lastCompletedGameId = record.id;
+    }
+  }
+
   private broadcastRoomState(room: RoomRecord): void {
+    this.recordProgressIfNeeded(room);
     const hasBots = room.seats.some((s) => s.isBot);
     for (const [ws, client] of this.clients.entries()) {
       if (client.roomCode !== room.roomCode) continue;
@@ -809,6 +954,7 @@ export class RoomManager {
           boolean,
           boolean,
         ],
+        lastCompletedGameId: room.lastCompletedGameId,
         gameState: room.gameState
           ? projectGameStateForSeat(room.gameState, client.seat)
           : null,

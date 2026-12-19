@@ -1,13 +1,17 @@
 import {
   ClientMessage,
+  DEFAULT_PLAYER_PREFERENCES,
+  PlayerPreferences,
   ProjectedRoomState,
   ServerMessage,
 } from '@spades-night/shared';
 import { create } from 'zustand';
 
-interface UserSession {
+export interface UserSession {
   userId: string;
   displayName: string;
+  profileCode?: string;
+  preferences?: PlayerPreferences;
 }
 
 type RtcSignalHandler = (
@@ -50,6 +54,13 @@ interface RoomStore {
     handler: ((active: boolean, byDisplayName: string) => void) | null
   ) => void;
   initSession: (displayName: string) => Promise<UserSession>;
+  linkProfileCode: (profileCode: string, displayName?: string) => Promise<UserSession>;
+  updateDisplayName: (displayName: string) => Promise<UserSession>;
+  updatePreferences: (patch: Partial<PlayerPreferences>) => Promise<void>;
+  uploadCustomCardBack: (
+    mimeType: 'image/png' | 'image/jpeg' | 'image/webp',
+    base64: string
+  ) => Promise<void>;
   connectToRoom: (roomCode: string, session: UserSession) => void;
   sendMessage: (msg: ClientMessage) => void;
   clearError: () => void;
@@ -84,10 +95,11 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
   setBreakTimeHandler: (handler) => set({ breakTimeHandler: handler }),
 
   initSession: async (displayName: string) => {
+    const existingId = get().session?.userId;
     const res = await fetch('/api/auth/guest', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName }),
+      body: JSON.stringify({ displayName, profileId: existingId }),
     });
     if (!res.ok) {
       throw new Error('Failed to create guest session');
@@ -96,6 +108,92 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     localStorage.setItem(SESSION_KEY, JSON.stringify(data));
     set({ session: data });
     return data;
+  },
+
+  linkProfileCode: async (profileCode: string, displayName?: string) => {
+    const res = await fetch('/api/profile/link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profileCode, displayName }),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(err.error ?? 'Profile code not found');
+    }
+    const data = (await res.json()) as UserSession;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+    set({ session: data });
+    return data;
+  },
+
+  updateDisplayName: async (displayName: string) => {
+    const cur = get().session;
+    const clean = displayName.trim().slice(0, 24);
+    if (!clean) throw new Error('Display name is required (1-24 chars)');
+    if (!cur) {
+      return get().initSession(clean);
+    }
+    const res = await fetch('/api/profile/name', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: cur.userId, displayName: clean }),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(err.error ?? 'Failed to update display name');
+    }
+    const data = (await res.json()) as UserSession;
+    const updated: UserSession = { ...cur, ...data };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(updated));
+    set({ session: updated });
+    return updated;
+  },
+
+  updatePreferences: async (patch: Partial<PlayerPreferences>) => {
+    const cur = get().session;
+    if (!cur) return;
+    const optimistic: UserSession = {
+      ...cur,
+      preferences: {
+        ...(cur.preferences ?? DEFAULT_PLAYER_PREFERENCES),
+        ...patch,
+      },
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(optimistic));
+    set({ session: optimistic });
+
+    const res = await fetch('/api/profile/preferences', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: cur.userId, preferences: patch }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { preferences: PlayerPreferences };
+      const updated = { ...optimistic, preferences: data.preferences };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(updated));
+      set({ session: updated });
+    }
+  },
+
+  uploadCustomCardBack: async (
+    mimeType: 'image/png' | 'image/jpeg' | 'image/webp',
+    base64: string
+  ) => {
+    const cur = get().session;
+    if (!cur) throw new Error('Create or join with a name first');
+    const res = await fetch('/api/profile/card-back', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: cur.userId, mimeType, base64 }),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(err.error ?? 'Failed to upload card back');
+    }
+    const data = (await res.json()) as { preferences: PlayerPreferences };
+    const updated = { ...cur, preferences: data.preferences };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(updated));
+    set({ session: updated });
   },
 
   connectToRoom: (roomCode: string, session: UserSession) => {

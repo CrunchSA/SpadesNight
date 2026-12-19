@@ -5,10 +5,13 @@ import {
   Card,
   cardsEqual,
   CompletedTrick,
+  CardBackId,
   DEFAULT_EUCHRE_RULES,
+  DEFAULT_PLAYER_PREFERENCES,
   DEFAULT_SPADES_RULES,
   EuchreRulesConfig,
   EuchreRulesSchema,
+  GameRecord,
   getEffectiveSuit,
   getRelativePosition,
   SEAT_NAMES,
@@ -37,20 +40,27 @@ import {
   SOUNDBOARD_CLIPS,
 } from './audio/soundboard';
 import { FannedPlayerHand, OpponentCardFan } from './components/FannedHand';
+import { GameStatsModal } from './components/GameStatsModal';
 import {
   CardBack,
   PlayingCard,
   preloadAllCardImages,
 } from './components/PlayingCard';
+import { ProfileModal } from './components/ProfileModal';
 import { VideoPod } from './components/VideoPod';
 import { useWebRTC } from './hooks/useWebRTC';
 import { useRoomStore } from './stores/useRoomStore';
+import { FELT_THEMES } from './theme/tableThemes';
 
 function TrickStack({
   count,
+  cardBackUrl,
+  cardBackDesign,
   onClick,
 }: {
   count: number;
+  cardBackUrl?: string | null;
+  cardBackDesign?: CardBackId;
   onClick?: () => void;
 }) {
   if (count <= 0) return null;
@@ -66,6 +76,8 @@ function TrickStack({
         <CardBack
           key={i}
           size="xs"
+          cardBackUrl={cardBackUrl}
+          cardBackDesign={cardBackDesign}
           className="absolute"
           style={{
             transform: `translate(${i * 2}px, ${-i * 2}px)`,
@@ -94,13 +106,28 @@ export function App() {
     setNudgeHandler,
     setBreakTimeHandler,
     initSession,
+    linkProfileCode,
+    updateDisplayName,
+    updatePreferences,
+    uploadCustomCardBack,
     connectToRoom,
     sendMessage,
     clearError,
   } = useRoomStore();
 
   const [displayName, setDisplayName] = useState(session?.displayName ?? '');
+
+  useEffect(() => {
+    if (session?.displayName) {
+      setDisplayName(session.displayName);
+    }
+  }, [session?.displayName]);
   const [joinCode, setJoinCode] = useState('');
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [activeGameStats, setActiveGameStats] = useState<{
+    id: string;
+    record?: GameRecord | null;
+  } | null>(null);
   const [openRooms, setOpenRooms] = useState<
     Array<{
       roomCode: string;
@@ -844,11 +871,14 @@ export function App() {
                 </p>
               </div>
             </div>
-            <div className="flex gap-1 text-sm opacity-60 select-none">
-              <span className="text-slate-300">♠</span>
-              <span className="text-rose-400">♥</span>
-              <span className="text-slate-300">♣</span>
-              <span className="text-rose-400">♦</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowProfileModal(true)}
+                className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-1.5 text-xs font-semibold text-emerald-300 shadow transition hover:border-emerald-400/60 hover:bg-slate-700"
+              >
+                Profile &amp; Stats
+              </button>
             </div>
           </div>
 
@@ -1207,6 +1237,31 @@ export function App() {
             </div>
           </div>
         </div>
+
+        {showProfileModal && (
+          <ProfileModal
+            session={session}
+            displayNameInput={displayName}
+            onEnsureSession={() =>
+              initSession(displayName.trim() || 'Player')
+            }
+            onLinkProfileCode={linkProfileCode}
+            onUpdateDisplayName={updateDisplayName}
+            onUpdatePreferences={updatePreferences}
+            onUploadCustomCardBack={uploadCustomCardBack}
+            onOpenGameStats={(g) =>
+              setActiveGameStats({ id: g.id, record: g })
+            }
+            onClose={() => setShowProfileModal(false)}
+          />
+        )}
+        {activeGameStats && (
+          <GameStatsModal
+            gameId={activeGameStats.id}
+            initialGame={activeGameStats.record}
+            onClose={() => setActiveGameStats(null)}
+          />
+        )}
       </div>
     );
   }
@@ -1489,6 +1544,13 @@ export function App() {
             className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs hover:bg-slate-700"
           >
             {sfxMuted ? 'Sound: Off' : 'Sound: On'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowProfileModal(true)}
+            className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:border-emerald-400/60 hover:bg-slate-700"
+          >
+            Profile
           </button>
           <button
             type="button"
@@ -1873,7 +1935,14 @@ export function App() {
           </button>
 
           {/* 4-Seat Table */}
-          <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden rounded-[2rem] border-4 border-amber-950/80 bg-[radial-gradient(ellipse_at_center,_rgba(6,95,70,0.68)_0%,_rgba(2,44,34,0.9)_62%,_rgba(2,24,18,0.98)_100%)] p-2 shadow-[0_24px_64px_rgba(0,0,0,0.8),inset_0_0_80px_rgba(0,0,0,0.5)] ring-1 ring-amber-400/20 sm:p-4">
+          <div
+            className={`relative flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden rounded-[2rem] border-4 p-2 shadow-[0_24px_64px_rgba(0,0,0,0.8),inset_0_0_80px_rgba(0,0,0,0.5)] ring-1 sm:p-4 ${
+              FELT_THEMES[
+                session?.preferences?.feltColor ??
+                  DEFAULT_PLAYER_PREFERENCES.feltColor
+              ].tableClass
+            }`}
+          >
             {activeVideoPopup && (
               <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center p-4">
                 <video
@@ -2072,6 +2141,8 @@ export function App() {
                     <OpponentCardFan
                       count={game.handCounts[northSeat.seat]}
                       orientation="top"
+                      cardBackDesign={session?.preferences?.cardBack}
+                      cardBackUrl={session?.preferences?.customCardBackUrl}
                       revealedCards={game.revealedStartingHands?.[northSeat.seat]}
                       gameType={game.gameType}
                       trumpSuit={
@@ -2218,6 +2289,8 @@ export function App() {
                       </div>
                       <TrickStack
                         count={won}
+                        cardBackDesign={session?.preferences?.cardBack}
+                        cardBackUrl={session?.preferences?.customCardBackUrl}
                         onClick={() =>
                           game.lastCompletedTrick && setShowLastTrickModal(true)
                         }
@@ -2226,6 +2299,8 @@ export function App() {
                     <OpponentCardFan
                       count={game.handCounts[westSeat.seat]}
                       orientation="left"
+                      cardBackDesign={session?.preferences?.cardBack}
+                      cardBackUrl={session?.preferences?.customCardBackUrl}
                       revealedCards={game.revealedStartingHands?.[westSeat.seat]}
                       gameType={game.gameType}
                       trumpSuit={
@@ -2332,7 +2407,11 @@ export function App() {
                                       key={idx}
                                       className={idx === 0 ? '' : '-ml-8'}
                                     >
-                                      <CardBack size="md" />
+                                      <CardBack
+                                        size="md"
+                                        cardBackDesign={session?.preferences?.cardBack}
+                                        cardBackUrl={session?.preferences?.customCardBackUrl}
+                                      />
                                     </div>
                                   )
                                 )}
@@ -2689,6 +2768,21 @@ export function App() {
                         {game.lastClaim.count === 1 ? '' : 's'}!
                       </div>
                     )}
+                    {game.phase === 'GAME_OVER' && roomState.lastCompletedGameId && (
+                      <div className="mt-3 flex justify-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveGameStats({
+                              id: roomState.lastCompletedGameId!,
+                            })
+                          }
+                          className="cursor-pointer rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-bold text-slate-950 shadow hover:bg-emerald-400"
+                        >
+                          Game Stats
+                        </button>
+                      </div>
+                    )}
                     {game.phase === 'HAND_COMPLETE' &&
                       roomState.mySeat !== null && (() => {
                         const readyFlags = roomState.readyForNextHand ?? [
@@ -2774,6 +2868,8 @@ export function App() {
                     <OpponentCardFan
                       count={game.handCounts[eastSeat.seat]}
                       orientation="right"
+                      cardBackDesign={session?.preferences?.cardBack}
+                      cardBackUrl={session?.preferences?.customCardBackUrl}
                       revealedCards={game.revealedStartingHands?.[eastSeat.seat]}
                       gameType={game.gameType}
                       trumpSuit={
@@ -2964,6 +3060,8 @@ export function App() {
                     </div>
                     <TrickStack
                       count={won}
+                      cardBackDesign={session?.preferences?.cardBack}
+                      cardBackUrl={session?.preferences?.customCardBackUrl}
                       onClick={() =>
                         game.lastCompletedTrick && setShowLastTrickModal(true)
                       }
@@ -3358,6 +3456,30 @@ export function App() {
             )}
           </div>
         </div>
+      )}
+      {showProfileModal && (
+        <ProfileModal
+          session={session}
+          displayNameInput={displayName}
+          onEnsureSession={() =>
+            initSession(displayName.trim() || 'Player')
+          }
+          onLinkProfileCode={linkProfileCode}
+          onUpdateDisplayName={updateDisplayName}
+          onUpdatePreferences={updatePreferences}
+          onUploadCustomCardBack={uploadCustomCardBack}
+          onOpenGameStats={(g) =>
+            setActiveGameStats({ id: g.id, record: g })
+          }
+          onClose={() => setShowProfileModal(false)}
+        />
+      )}
+      {activeGameStats && (
+        <GameStatsModal
+          gameId={activeGameStats.id}
+          initialGame={activeGameStats.record}
+          onClose={() => setActiveGameStats(null)}
+        />
       )}
     </div>
   );
