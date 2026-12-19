@@ -108,7 +108,18 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     const tokenKey = `spadesnight_reconnect_${upperCode}`;
     const reconnectToken = localStorage.getItem(tokenKey) ?? undefined;
 
+    let heartbeatTimer: number | null = null;
+    let lastServerActivity = Date.now();
+
+    const stopHeartbeat = () => {
+      if (heartbeatTimer !== null) {
+        window.clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    };
+
     ws.onopen = () => {
+      lastServerActivity = Date.now();
       set({ connected: true, error: null });
       const joinMsg: ClientMessage = {
         type: 'JOIN_ROOM',
@@ -118,10 +129,29 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
         reconnectToken,
       };
       ws.send(JSON.stringify(joinMsg));
+
+      stopHeartbeat();
+      heartbeatTimer = window.setInterval(() => {
+        if (ws.readyState !== WebSocket.OPEN) {
+          stopHeartbeat();
+          return;
+        }
+        // If no server message/PONG arrived in 45s, treat socket as dead
+        if (Date.now() - lastServerActivity > 45_000) {
+          stopHeartbeat();
+          ws.close();
+          return;
+        }
+        ws.send(JSON.stringify({ type: 'PING' } satisfies ClientMessage));
+      }, 20_000);
     };
 
     ws.onmessage = (event) => {
+      lastServerActivity = Date.now();
       const msg = JSON.parse(event.data as string) as ServerMessage;
+      if (msg.type === 'PONG') {
+        return;
+      }
       if (msg.type === 'ROOM_STATE') {
         set({ roomState: msg.state });
       } else if (msg.type === 'RECONNECT_TOKEN') {
@@ -150,7 +180,10 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     };
 
     ws.onclose = () => {
-      set({ connected: false });
+      stopHeartbeat();
+      if (get().ws === ws) {
+        set({ connected: false });
+      }
     };
 
     set({ ws });

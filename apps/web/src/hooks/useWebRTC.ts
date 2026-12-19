@@ -282,11 +282,18 @@ export function useWebRTC(
       void refreshDevices();
 
       for (const [peerId, pc] of peersRef.current.entries()) {
-        const sender = pc
+        const transceiver = pc
           .getTransceivers()
-          .find((t) => t.receiver.track.kind === 'video')?.sender;
-        if (sender) {
-          await sender.replaceTrack(newTrack);
+          .find((t) => t.receiver.track.kind === 'video');
+        if (transceiver) {
+          await transceiver.sender.replaceTrack(newTrack);
+          if (
+            transceiver.direction !== 'sendrecv' &&
+            transceiver.direction !== 'sendonly'
+          ) {
+            transceiver.direction = 'sendrecv';
+            void sendOffer(peerId, pc);
+          }
         } else {
           pc.addTrack(newTrack, stream);
           void sendOffer(peerId, pc);
@@ -331,11 +338,18 @@ export function useWebRTC(
         void refreshDevices();
 
         for (const [peerId, pc] of peersRef.current.entries()) {
-          const sender = pc
+          const transceiver = pc
             .getTransceivers()
-            .find((t) => t.receiver.track.kind === 'audio')?.sender;
-          if (sender) {
-            await sender.replaceTrack(newTrack);
+            .find((t) => t.receiver.track.kind === 'audio');
+          if (transceiver) {
+            await transceiver.sender.replaceTrack(newTrack);
+            if (
+              transceiver.direction !== 'sendrecv' &&
+              transceiver.direction !== 'sendonly'
+            ) {
+              transceiver.direction = 'sendrecv';
+              void sendOffer(peerId, pc);
+            }
           } else {
             pc.addTrack(newTrack, stream);
             void sendOffer(peerId, pc);
@@ -377,11 +391,18 @@ export function useWebRTC(
         setLocalStream(new MediaStream(current.getTracks()));
 
         for (const [peerId, pc] of peersRef.current.entries()) {
-          const sender = pc
+          const transceiver = pc
             .getTransceivers()
-            .find((t) => t.receiver.track.kind === 'video')?.sender;
-          if (sender) {
-            await sender.replaceTrack(newTrack);
+            .find((t) => t.receiver.track.kind === 'video');
+          if (transceiver) {
+            await transceiver.sender.replaceTrack(newTrack);
+            if (
+              transceiver.direction !== 'sendrecv' &&
+              transceiver.direction !== 'sendonly'
+            ) {
+              transceiver.direction = 'sendrecv';
+              void sendOffer(peerId, pc);
+            }
           } else {
             pc.addTrack(newTrack, current);
             void sendOffer(peerId, pc);
@@ -417,11 +438,18 @@ export function useWebRTC(
         setLocalStream(new MediaStream(current.getTracks()));
 
         for (const [peerId, pc] of peersRef.current.entries()) {
-          const sender = pc
+          const transceiver = pc
             .getTransceivers()
-            .find((t) => t.receiver.track.kind === 'audio')?.sender;
-          if (sender) {
-            await sender.replaceTrack(newTrack);
+            .find((t) => t.receiver.track.kind === 'audio');
+          if (transceiver) {
+            await transceiver.sender.replaceTrack(newTrack);
+            if (
+              transceiver.direction !== 'sendrecv' &&
+              transceiver.direction !== 'sendonly'
+            ) {
+              transceiver.direction = 'sendrecv';
+              void sendOffer(peerId, pc);
+            }
           } else {
             pc.addTrack(newTrack, current);
             void sendOffer(peerId, pc);

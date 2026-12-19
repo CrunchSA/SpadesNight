@@ -45,6 +45,7 @@ interface RoomRecord {
   botTimer: NodeJS.Timeout | null;
   emptyCloseTimer: NodeJS.Timeout | null;
   replacedPlayers: Partial<Record<SeatIndex, { userId: string; displayName: string }>>;
+  mediaStates: Map<string, { camEnabled: boolean; micEnabled: boolean }>;
 }
 
 interface ReconnectEntry {
@@ -105,6 +106,7 @@ export class RoomManager {
       botTimer: null,
       emptyCloseTimer: null,
       replacedPlayers: {},
+      mediaStates: new Map(),
     };
 
     this.rooms.set(roomCode, room);
@@ -174,6 +176,7 @@ export class RoomManager {
         seatObj.connected = false;
       }
     }
+    room.mediaStates.delete(client.userId);
 
     if (!this.hasConnectedHuman(room.roomCode)) {
       if (room.emptyCloseTimer) clearTimeout(room.emptyCloseTimer);
@@ -263,6 +266,10 @@ export class RoomManager {
         }
         break;
       case 'MEDIA_STATE':
+        room.mediaStates.set(client.userId, {
+          camEnabled: msg.camEnabled,
+          micEnabled: msg.micEnabled,
+        });
         for (const [peerWs, peer] of this.clients.entries()) {
           if (peer.roomCode === room.roomCode) {
             this.send(peerWs, {
@@ -443,6 +450,15 @@ export class RoomManager {
       displayName,
     });
     this.send(ws, { type: 'RECONNECT_TOKEN', token, seat: assignedSeat });
+
+    for (const [peerUserId, state] of room.mediaStates.entries()) {
+      this.send(ws, {
+        type: 'MEDIA_STATE',
+        userId: peerUserId,
+        camEnabled: state.camEnabled,
+        micEnabled: state.micEnabled,
+      });
+    }
 
     this.broadcastRoomState(room);
   }
