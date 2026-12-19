@@ -1,11 +1,14 @@
 let audioCtx: AudioContext | null = null;
+let mediaMasterGain: GainNode | null = null;
 let sfxMuted = false;
 let mediaAlertVolume = 0.8;
 let mediaAlertMuted = false;
 const activeMediaElements = new Set<HTMLAudioElement>();
+const decodedBufferCache = new Map<string, AudioBuffer>();
+let audioUnlockInstalled = false;
 
-function getAudioContext(): AudioContext | null {
-  if (typeof window === 'undefined' || sfxMuted) return null;
+function ensureAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
   if (!audioCtx) {
     const Ctx =
       window.AudioContext ||
@@ -13,11 +16,31 @@ function getAudioContext(): AudioContext | null {
         .webkitAudioContext;
     if (!Ctx) return null;
     audioCtx = new Ctx();
+    mediaMasterGain = audioCtx.createGain();
+    mediaMasterGain.gain.value = sfxMuted || mediaAlertMuted ? 0 : mediaAlertVolume;
+    mediaMasterGain.connect(audioCtx.destination);
   }
   if (audioCtx.state === 'suspended') {
     void audioCtx.resume();
   }
   return audioCtx;
+}
+
+if (typeof window !== 'undefined' && !audioUnlockInstalled) {
+  audioUnlockInstalled = true;
+  const unlock = () => {
+    const ctx = ensureAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+  };
+  window.addEventListener('pointerdown', unlock, { passive: true });
+  window.addEventListener('keydown', unlock, { passive: true });
+}
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined' || sfxMuted) return null;
+  return ensureAudioContext();
 }
 
 function createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
@@ -41,6 +64,9 @@ export function isCardSoundsMuted(): boolean {
 
 function syncActiveMediaVolumes(): void {
   const effective = sfxMuted || mediaAlertMuted ? 0 : mediaAlertVolume;
+  if (mediaMasterGain) {
+    mediaMasterGain.gain.value = effective;
+  }
   for (const audio of activeMediaElements) {
     audio.volume = effective;
   }
@@ -220,26 +246,66 @@ export function playMediaClip(
     onEnded?.();
     return;
   }
-  try {
-    const audio = new Audio(`/media/${encodeURIComponent(filename)}`);
-    audio.volume = effectiveVolume;
-    activeMediaElements.add(audio);
-    const cleanup = () => {
-      activeMediaElements.delete(audio);
-    };
-    audio.addEventListener('ended', cleanup, { once: true });
-    audio.addEventListener('error', cleanup, { once: true });
-    if (onEnded) {
-      audio.addEventListener('ended', onEnded, { once: true });
-      audio.addEventListener('error', onEnded, { once: true });
-    }
-    void audio.play().catch(() => {
-      cleanup();
+  const playWithHtmlAudio = () => {
+    try {
+      const audio = new Audio(`/media/${encodeURIComponent(filename)}`);
+      audio.volume = effectiveVolume;
+      activeMediaElements.add(audio);
+      const cleanup = () => {
+        activeMediaElements.delete(audio);
+      };
+      audio.addEventListener('ended', cleanup, { once: true });
+      audio.addEventListener('error', cleanup, { once: true });
+      if (onEnded) {
+        audio.addEventListener('ended', onEnded, { once: true });
+        audio.addEventListener('error', onEnded, { once: true });
+      }
+      void audio.play().catch(() => {
+        cleanup();
+        onEnded?.();
+      });
+    } catch {
       onEnded?.();
-    });
-  } catch {
-    onEnded?.();
+    }
+  };
+
+  const ctx = getAudioContext();
+  if (ctx && mediaMasterGain) {
+    void (async () => {
+      try {
+        if (ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {});
+        }
+        let buffer = decodedBufferCache.get(filename);
+        if (!buffer) {
+          const res = await fetch(`/media/${encodeURIComponent(filename)}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const arr = await res.arrayBuffer();
+          buffer = await ctx.decodeAudioData(arr);
+          decodedBufferCache.set(filename, buffer);
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        if (volume !== undefined) {
+          const perClipGain = ctx.createGain();
+          perClipGain.gain.value =
+            mediaAlertVolume > 0 ? Math.min(1, volume / mediaAlertVolume) : volume;
+          src.connect(perClipGain).connect(mediaMasterGain!);
+        } else {
+          src.connect(mediaMasterGain!);
+        }
+        src.onended = () => {
+          onEnded?.();
+        };
+        src.start(0);
+      } catch {
+        playWithHtmlAudio();
+      }
+    })();
+    return;
   }
+
+  playWithHtmlAudio();
 }
 
 /**

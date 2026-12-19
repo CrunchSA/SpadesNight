@@ -24,7 +24,11 @@ export function useWebRTC(
   const [selectedAudioDeviceId, setSelectedAudioDeviceId] = useState<string>('');
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const makingOfferRef = useRef<Map<string, boolean>>(new Map());
+  const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
+  const myUserIdRef = useRef<string | null>(myUserId);
+  myUserIdRef.current = myUserId;
 
   const refreshDevices = useCallback(async () => {
     if (!navigator.mediaDevices?.enumerateDevices) return;
@@ -57,10 +61,37 @@ export function useWebRTC(
     };
   }, [refreshDevices]);
 
+  const sendOffer = useCallback(
+    async (peerId: string, pc: RTCPeerConnection) => {
+      try {
+        makingOfferRef.current.set(peerId, true);
+        const offer = await pc.createOffer();
+        if (pc.signalingState !== 'stable') return;
+        await pc.setLocalDescription(offer);
+        sendMessage({
+          type: 'RTC_SIGNAL',
+          targetUserId: peerId,
+          signal: { type: 'offer', sdp: pc.localDescription?.sdp ?? offer.sdp },
+        });
+      } catch (err) {
+        console.error('Offer error:', err);
+      } finally {
+        makingOfferRef.current.set(peerId, false);
+      }
+    },
+    [sendMessage]
+  );
+
   const createPeer = useCallback(
     (peerUserId: string): RTCPeerConnection => {
       const existing = peersRef.current.get(peerUserId);
-      if (existing) return existing;
+      if (existing && existing.connectionState !== 'closed' && existing.connectionState !== 'failed') {
+        return existing;
+      }
+      if (existing) {
+        existing.close();
+        peersRef.current.delete(peerUserId);
+      }
 
       const pc = new RTCPeerConnection(ICE_SERVERS);
       peersRef.current.set(peerUserId, pc);
@@ -70,6 +101,10 @@ export function useWebRTC(
           pc.addTrack(track, localStreamRef.current);
         }
       }
+
+      pc.onnegotiationneeded = () => {
+        void sendOffer(peerUserId, pc);
+      };
 
       pc.onicecandidate = (event) => {
         if (event.candidate) {
@@ -82,23 +117,33 @@ export function useWebRTC(
       };
 
       pc.ontrack = (event) => {
-        const [stream] = event.streams;
-        if (stream) {
-          setRemoteStreams((prev) => ({ ...prev, [peerUserId]: stream }));
-        }
+        const stream = event.streams[0] ?? new MediaStream([event.track]);
+        setRemoteStreams((prev) => ({ ...prev, [peerUserId]: stream }));
       };
 
       return pc;
     },
-    [sendMessage]
+    [sendMessage, sendOffer]
   );
 
   useEffect(() => {
     setRtcSignalHandler(async (fromUserId, signal) => {
       const pc = createPeer(fromUserId);
+      const polite = (myUserIdRef.current ?? '') > fromUserId;
       try {
         if (signal.type === 'offer' && signal.sdp) {
+          const offerCollision =
+            makingOfferRef.current.get(fromUserId) ||
+            pc.signalingState !== 'stable';
+          if (offerCollision && !polite) {
+            return;
+          }
           await pc.setRemoteDescription({ type: 'offer', sdp: signal.sdp });
+          const queued = pendingIceRef.current.get(fromUserId) ?? [];
+          pendingIceRef.current.delete(fromUserId);
+          for (const cand of queued) {
+            await pc.addIceCandidate(cand);
+          }
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           sendMessage({
@@ -107,9 +152,23 @@ export function useWebRTC(
             signal: { type: 'answer', sdp: answer.sdp },
           });
         } else if (signal.type === 'answer' && signal.sdp) {
-          await pc.setRemoteDescription({ type: 'answer', sdp: signal.sdp });
+          if (pc.signalingState === 'have-local-offer') {
+            await pc.setRemoteDescription({ type: 'answer', sdp: signal.sdp });
+            const queued = pendingIceRef.current.get(fromUserId) ?? [];
+            pendingIceRef.current.delete(fromUserId);
+            for (const cand of queued) {
+              await pc.addIceCandidate(cand);
+            }
+          }
         } else if (signal.type === 'ice' && signal.candidate) {
-          await pc.addIceCandidate(signal.candidate as RTCIceCandidateInit);
+          const cand = signal.candidate as RTCIceCandidateInit;
+          if (!pc.remoteDescription) {
+            const list = pendingIceRef.current.get(fromUserId) ?? [];
+            list.push(cand);
+            pendingIceRef.current.set(fromUserId, list);
+          } else {
+            await pc.addIceCandidate(cand);
+          }
         }
       } catch (err) {
         console.error('RTC signal error:', err);
@@ -124,25 +183,38 @@ export function useWebRTC(
     const humanPeers = roomState.seats.filter(
       (s) => !s.isBot && s.userId && s.connected && s.userId !== myUserId
     );
+    const activeIds = new Set(humanPeers.map((p) => p.userId!));
+
+    // Close and clean up peers that disconnected or left
+    for (const [peerId, pc] of peersRef.current.entries()) {
+      if (!activeIds.has(peerId)) {
+        pc.close();
+        peersRef.current.delete(peerId);
+        makingOfferRef.current.delete(peerId);
+        pendingIceRef.current.delete(peerId);
+        setRemoteStreams((prev) => {
+          if (!(peerId in prev)) return prev;
+          const next = { ...prev };
+          delete next[peerId];
+          return next;
+        });
+      }
+    }
 
     for (const peer of humanPeers) {
       const peerId = peer.userId!;
-      if (!peersRef.current.has(peerId) && myUserId < peerId) {
+      const existing = peersRef.current.get(peerId);
+      if (!existing && myUserId < peerId) {
         const pc = createPeer(peerId);
-        void pc
-          .createOffer()
-          .then((offer) => pc.setLocalDescription(offer).then(() => offer))
-          .then((offer) => {
-            sendMessage({
-              type: 'RTC_SIGNAL',
-              targetUserId: peerId,
-              signal: { type: 'offer', sdp: offer.sdp },
-            });
-          })
-          .catch((err) => console.error('Offer error:', err));
+        // Ensure initial SDP exchange even if neither peer has enabled media yet
+        if (pc.getTransceivers().length === 0) {
+          pc.addTransceiver('video', { direction: 'sendrecv' });
+          pc.addTransceiver('audio', { direction: 'sendrecv' });
+        }
+        void sendOffer(peerId, pc);
       }
     }
-  }, [roomState, myUserId, createPeer, sendMessage]);
+  }, [roomState, myUserId, createPeer, sendOffer]);
 
   const toggleCam = useCallback(async () => {
     const next = !camEnabled;
@@ -156,8 +228,8 @@ export function useWebRTC(
         }
         for (const pc of peersRef.current.values()) {
           const sender = pc
-            .getSenders()
-            .find((s) => s.track?.kind === 'video');
+            .getTransceivers()
+            .find((t) => t.receiver.track.kind === 'video')?.sender;
           if (sender) {
             await sender.replaceTrack(null);
           }
@@ -176,7 +248,7 @@ export function useWebRTC(
 
     // Turning camera ON: acquire a fresh video track
     if (!navigator.mediaDevices?.getUserMedia) {
-      setMediaError('Camera not supported in this browser.');
+      setMediaError('Camera not supported in this browser (HTTPS required over LAN).');
       return;
     }
     const videoConstraint: boolean | MediaTrackConstraints =
@@ -209,14 +281,15 @@ export function useWebRTC(
       setMediaError(null);
       void refreshDevices();
 
-      for (const pc of peersRef.current.values()) {
+      for (const [peerId, pc] of peersRef.current.entries()) {
         const sender = pc
-          .getSenders()
-          .find((s) => s.track === null || s.track?.kind === 'video');
+          .getTransceivers()
+          .find((t) => t.receiver.track.kind === 'video')?.sender;
         if (sender) {
           await sender.replaceTrack(newTrack);
         } else {
           pc.addTrack(newTrack, stream);
+          void sendOffer(peerId, pc);
         }
       }
 
@@ -225,13 +298,13 @@ export function useWebRTC(
     } catch {
       setMediaError('Camera permission denied or unavailable.');
     }
-  }, [camEnabled, micEnabled, selectedVideoDeviceId, refreshDevices, sendMessage]);
+  }, [camEnabled, micEnabled, selectedVideoDeviceId, refreshDevices, sendMessage, sendOffer]);
 
   const toggleMic = useCallback(async () => {
     const next = !micEnabled;
     if (!localStreamRef.current || localStreamRef.current.getAudioTracks().length === 0) {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setMediaError('Microphone not supported in this browser.');
+        setMediaError('Microphone not supported in this browser (HTTPS required over LAN).');
         return;
       }
       const audioConstraint: boolean | MediaTrackConstraints =
@@ -257,8 +330,16 @@ export function useWebRTC(
         setMediaError(null);
         void refreshDevices();
 
-        for (const pc of peersRef.current.values()) {
-          pc.addTrack(newTrack, stream);
+        for (const [peerId, pc] of peersRef.current.entries()) {
+          const sender = pc
+            .getTransceivers()
+            .find((t) => t.receiver.track.kind === 'audio')?.sender;
+          if (sender) {
+            await sender.replaceTrack(newTrack);
+          } else {
+            pc.addTrack(newTrack, stream);
+            void sendOffer(peerId, pc);
+          }
         }
       } catch {
         setMediaError('Microphone permission denied or unavailable.');
@@ -271,7 +352,7 @@ export function useWebRTC(
     }
     setMicEnabled(next);
     sendMessage({ type: 'MEDIA_STATE', camEnabled, micEnabled: next });
-  }, [camEnabled, micEnabled, selectedAudioDeviceId, refreshDevices, sendMessage]);
+  }, [camEnabled, micEnabled, selectedAudioDeviceId, refreshDevices, sendMessage, sendOffer]);
 
   const selectVideoDevice = useCallback(
     async (deviceId: string) => {
@@ -295,21 +376,22 @@ export function useWebRTC(
         current.addTrack(newTrack);
         setLocalStream(new MediaStream(current.getTracks()));
 
-        for (const pc of peersRef.current.values()) {
+        for (const [peerId, pc] of peersRef.current.entries()) {
           const sender = pc
-            .getSenders()
-            .find((s) => s.track?.kind === 'video');
+            .getTransceivers()
+            .find((t) => t.receiver.track.kind === 'video')?.sender;
           if (sender) {
             await sender.replaceTrack(newTrack);
           } else {
             pc.addTrack(newTrack, current);
+            void sendOffer(peerId, pc);
           }
         }
       } catch {
         setMediaError('Failed to switch camera device.');
       }
     },
-    [camEnabled]
+    [camEnabled, sendOffer]
   );
 
   const selectAudioDevice = useCallback(
@@ -334,21 +416,22 @@ export function useWebRTC(
         current.addTrack(newTrack);
         setLocalStream(new MediaStream(current.getTracks()));
 
-        for (const pc of peersRef.current.values()) {
+        for (const [peerId, pc] of peersRef.current.entries()) {
           const sender = pc
-            .getSenders()
-            .find((s) => s.track?.kind === 'audio');
+            .getTransceivers()
+            .find((t) => t.receiver.track.kind === 'audio')?.sender;
           if (sender) {
             await sender.replaceTrack(newTrack);
           } else {
             pc.addTrack(newTrack, current);
+            void sendOffer(peerId, pc);
           }
         }
       } catch {
         setMediaError('Failed to switch microphone device.');
       }
     },
-    [micEnabled]
+    [micEnabled, sendOffer]
   );
 
   return {

@@ -39,8 +39,8 @@ export function VideoPod({
     .toUpperCase();
 
   const sizeClass = isSelf
-    ? 'h-10 w-14 sm:h-[clamp(3rem,8.5vh,7.5rem)] sm:w-[clamp(4.5rem,12vw,11rem)]'
-    : 'h-14 w-20 sm:h-[clamp(4.5rem,14vh,14rem)] sm:w-[clamp(6.5rem,18vw,21rem)]';
+    ? 'w-20 sm:w-[clamp(5.5rem,12vw,11rem)] aspect-video'
+    : 'w-28 sm:w-[clamp(8rem,18vw,21rem)] aspect-video';
   const avatarSizeClass = isSelf
     ? 'h-6 w-6 text-[10px] sm:h-[clamp(1.5rem,3.5vh,2.5rem)] sm:w-[clamp(1.5rem,3.5vh,2.5rem)] sm:text-xs'
     : 'h-8 w-8 text-xs sm:h-[clamp(2rem,4.5vh,3.75rem)] sm:w-[clamp(2rem,4.5vh,3.75rem)] sm:text-base';
@@ -55,7 +55,7 @@ export function VideoPod({
           autoPlay
           playsInline
           muted={isSelf || locallyMuted}
-          className={`h-full w-full object-cover ${isSelf ? '-scale-x-100' : ''} ${
+          className={`h-full w-full bg-black object-contain ${isSelf ? '-scale-x-100' : ''} ${
             hasVideo ? 'block' : 'hidden'
           }`}
         />
