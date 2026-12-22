@@ -216,14 +216,55 @@ export function PlayingCard({
           isRed ? 'border-red-600/70' : 'border-slate-800/75'
         }`}
       >
-        <img
-          src={getCardImageSrc(card)}
-          alt={`${card.rank} of ${card.suit}`}
-          className="h-full w-full scale-[1.32] bg-white object-contain"
-          style={{ clipPath: 'inset(12% 18% 12% 18%)' }}
-          decoding="sync"
-          draggable={false}
-        />
+        {card.rank === '10' ? (
+          <div
+            className={`relative h-full w-full ${
+              isRed ? 'text-red-600' : 'text-black'
+            }`}
+          >
+            {[
+              { left: '28%', top: '14%', flip: false },
+              { left: '72%', top: '14%', flip: false },
+              { left: '50%', top: '28%', flip: false },
+              { left: '28%', top: '38%', flip: false },
+              { left: '72%', top: '38%', flip: false },
+              { left: '28%', top: '62%', flip: true },
+              { left: '72%', top: '62%', flip: true },
+              { left: '50%', top: '72%', flip: true },
+              { left: '28%', top: '86%', flip: true },
+              { left: '72%', top: '86%', flip: true },
+            ].map((pip, idx) => (
+              <span
+                key={idx}
+                style={{ left: pip.left, top: pip.top }}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 leading-none ${
+                  pip.flip ? 'rotate-180' : ''
+                } ${
+                  size === 'xs'
+                    ? 'text-[6px]'
+                    : size === 'sm'
+                      ? 'text-[8px]'
+                      : size === 'md'
+                        ? 'text-[10px] sm:text-xs'
+                        : size === 'reveal'
+                          ? 'text-xs sm:text-sm'
+                          : 'text-sm sm:text-base lg:text-lg'
+                }`}
+              >
+                {suitGlyph}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <img
+            src={getCardImageSrc(card)}
+            alt={`${card.rank} of ${card.suit}`}
+            className="h-full w-full scale-[1.32] bg-white object-contain"
+            style={{ clipPath: 'inset(12% 18% 12% 18%)' }}
+            decoding="sync"
+            draggable={false}
+          />
+        )}
       </div>
 
       {/* Large top-left corner index */}
