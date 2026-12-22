@@ -11,6 +11,7 @@ interface PlayingCardProps {
   isTrump?: boolean;
   disabled?: boolean;
   playable?: boolean;
+  highlighted?: boolean;
   onClick?: () => void;
   className?: string;
   style?: React.CSSProperties;
@@ -168,6 +169,7 @@ export function PlayingCard({
   isTrump = false,
   disabled = false,
   playable = false,
+  highlighted = false,
   onClick,
   className = '',
   style,
@@ -204,10 +206,22 @@ export function PlayingCard({
             ? 'cursor-default border-amber-900/70'
             : 'cursor-default border-stone-700/70'
           : playable
-            ? 'cursor-pointer border-emerald-400 ring-2 ring-emerald-400/75 shadow-[0_8px_22px_rgba(16,185,129,0.3)] hover:-translate-y-4 hover:z-30 hover:shadow-[0_18px_34px_rgba(0,0,0,0.75)] active:translate-y-0'
+            ? `cursor-pointer border-emerald-400 ring-2 ring-emerald-400/75 shadow-[0_8px_22px_rgba(16,185,129,0.3)] hover:-translate-y-4 hover:z-30 hover:shadow-[0_18px_34px_rgba(0,0,0,0.75)] ${
+                highlighted
+                  ? '-translate-y-4 z-30 shadow-[0_18px_34px_rgba(0,0,0,0.75)] ring-3 ring-emerald-300'
+                  : ''
+              }`
             : isTrump
-              ? 'cursor-pointer border-amber-900/70 hover:-translate-y-3 hover:z-30 hover:shadow-[0_16px_30px_rgba(0,0,0,0.7)]'
-              : 'cursor-pointer border-stone-700/70 hover:-translate-y-3 hover:z-30 hover:shadow-[0_16px_30px_rgba(0,0,0,0.7)]'
+              ? `cursor-pointer border-amber-900/70 hover:-translate-y-3 hover:z-30 hover:shadow-[0_16px_30px_rgba(0,0,0,0.7)] ${
+                  highlighted
+                    ? '-translate-y-3 z-30 shadow-[0_16px_30px_rgba(0,0,0,0.7)]'
+                    : ''
+                }`
+              : `cursor-pointer border-stone-700/70 hover:-translate-y-3 hover:z-30 hover:shadow-[0_16px_30px_rgba(0,0,0,0.7)] ${
+                  highlighted
+                    ? '-translate-y-3 z-30 shadow-[0_16px_30px_rgba(0,0,0,0.7)]'
+                    : ''
+                }`
       } ${className}`}
     >
       {/* Framed inner center artwork box */}

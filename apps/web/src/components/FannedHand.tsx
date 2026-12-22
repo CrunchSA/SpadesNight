@@ -1,3 +1,4 @@
+import { useState, type TouchEvent } from 'react';
 import {
   Card,
   CardBackId,
@@ -68,9 +69,48 @@ export function FannedPlayerHand({
   const sorted = sortHand(cards, effectiveTrump, isEuchre);
   const total = sorted.length;
   const mid = (total - 1) / 2;
+  const [touchedIdx, setTouchedIdx] = useState<number | null>(null);
+
+  const findCardIdxFromTouch = (e: TouchEvent<HTMLDivElement>): number | null => {
+    const touch = e.touches[0] ?? e.changedTouches[0];
+    if (!touch) return null;
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const cardEl = el?.closest<HTMLElement>('[data-card-idx]');
+    if (!cardEl) return null;
+    const parsed = Number(cardEl.dataset.cardIdx);
+    return Number.isInteger(parsed) ? parsed : null;
+  };
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    setTouchedIdx(findCardIdxFromTouch(e));
+  };
+
+  const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
+    setTouchedIdx(findCardIdxFromTouch(e));
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    const idx = findCardIdxFromTouch(e);
+    setTouchedIdx(null);
+    if (idx === null) return;
+    const card = sorted[idx];
+    if (!card) return;
+    const isLegal = isMyTurn && legalCards.some((c) => cardsEqual(c, card));
+    const isDisabled = !isMyTurn || (legalCards.length > 0 && !isLegal);
+    if (!isDisabled) {
+      e.preventDefault();
+      onPlayCard(card);
+    }
+  };
 
   return (
-    <div className="flex items-end justify-center pt-1 pb-0.5">
+    <div
+      className="flex touch-none items-end justify-center pt-1 pb-0.5"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => setTouchedIdx(null)}
+    >
       {sorted.map((card, idx) => {
         const offset = idx - mid;
         const angle = total > 1 ? offset * (total > 9 ? 1.7 : 2.3) : 0;
@@ -97,14 +137,18 @@ export function FannedPlayerHand({
             ? '-ml-[clamp(2rem,7vw,4.45rem)] lg:-ml-[4.45rem]'
             : '-ml-[clamp(3.3rem,11.7vw,7.4rem)] lg:-ml-[7.4rem]';
 
+        const isTouched = touchedIdx === idx;
+        const isDisabled = !isMyTurn || (legalCards.length > 0 && !isLegal);
+
         return (
           <div
             key={`${handNumber}-${card.rank}-${card.suit}`}
+            data-card-idx={idx}
             className={`transition-all duration-150 first:ml-0 ${overlapClass} hover:z-30`}
             style={{
               transform: `translateY(${arcDrop - (isSelected ? 18 : 0)}px) rotate(${angle}deg)`,
               transformOrigin: 'bottom center',
-              zIndex: idx + 1,
+              zIndex: isTouched && !isDisabled ? 30 : idx + 1,
             }}
           >
             <div
@@ -117,7 +161,8 @@ export function FannedPlayerHand({
                 bowerBadge={bowerBadge}
                 isTrump={isTrumpCard}
                 playable={isLegal}
-                disabled={!isMyTurn || (legalCards.length > 0 && !isLegal)}
+                highlighted={isTouched}
+                disabled={isDisabled}
                 onClick={() => onPlayCard(card)}
                 className={
                   isSelected
@@ -170,9 +215,10 @@ export function OpponentCardFan({
         : orientation === 'left'
           ? 'rotate-90'
           : '-rotate-90';
-    return (
+    const isSide = orientation === 'left' || orientation === 'right';
+    const fan = (
       <div
-        className={`flex items-end justify-center pt-1 pb-1 ${orientationRotate}`}
+        className={`flex w-max shrink-0 items-end justify-center pt-1 pb-1 ${orientationRotate}`}
       >
         {sortedRevealed.map((card, i) => {
           const offset = i - mid;
@@ -204,6 +250,16 @@ export function OpponentCardFan({
         })}
       </div>
     );
+
+    if (isSide) {
+      return (
+        <div className="flex w-[clamp(4.8rem,14vw,8.5rem)] shrink-0 items-center justify-center lg:w-[8.5rem]">
+          {fan}
+        </div>
+      );
+    }
+
+    return fan;
   }
 
   if (orientation === 'top') {
