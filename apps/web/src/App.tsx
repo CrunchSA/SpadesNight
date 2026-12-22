@@ -95,6 +95,22 @@ const SUIT_SYMBOL: Record<Suit, string> = {
   clubs: '♣',
 };
 
+function getTossTiltDeg(
+  handNumber: number,
+  seat: number,
+  rank: string,
+  suit: string
+): number {
+  const str = `${handNumber}-${seat}-${rank}-${suit}`;
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const norm = ((hash >>> 0) % 1401) / 100 - 7;
+  return Math.round(norm * 10) / 10;
+}
+
 export function App() {
   const {
     session,
@@ -2800,7 +2816,7 @@ export function App() {
 
               {/* Center Trick Area (fixed size so seats never shift) */}
               <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-                <div className="grid h-[clamp(7rem,20vh,18rem)] w-[clamp(9rem,24vw,22rem)] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1 sm:gap-1.5 lg:h-64 lg:w-80">
+                <div className="grid h-[clamp(14rem,34vh,26rem)] w-[clamp(18rem,44vw,38rem)] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1 sm:gap-1.5 lg:h-[26rem] lg:w-[38rem]">
                     {(['north', 'west', 'east', 'south'] as const).map((pos) => {
                       const activeCards =
                         game.currentTrick.length > 0
@@ -2827,6 +2843,18 @@ export function App() {
                               ? 'col-start-3 row-start-2'
                               : 'col-start-2 row-start-3';
 
+                      const baseAngle =
+                        pos === 'west' ? 90 : pos === 'east' ? -90 : 0;
+                      const tossAngle = play
+                        ? baseAngle +
+                          getTossTiltDeg(
+                            game.handNumber,
+                            play.seat,
+                            play.card.rank,
+                            play.card.suit
+                          )
+                        : baseAngle;
+
                       return (
                         <div key={pos} className={gridPos}>
                           {play && (
@@ -2840,7 +2868,8 @@ export function App() {
                             >
                               <PlayingCard
                                 card={play.card}
-                                size="md"
+                                size="lg"
+                                style={{ transform: `rotate(${tossAngle}deg)` }}
                                 isTrump={
                                   game.gameType === 'spades'
                                     ? play.card.suit === 'spades'
@@ -2859,7 +2888,7 @@ export function App() {
                             <div className="flex flex-col items-center gap-1">
                               <PlayingCard
                                 card={game.turnedUpCard}
-                                size="md"
+                                size="lg"
                                 playable
                                 disabled
                               />
@@ -2877,7 +2906,7 @@ export function App() {
                               >
                                 <PlayingCard
                                   card={pickingUpCard.card}
-                                  size="md"
+                                  size="lg"
                                   disabled
                                 />
                               </div>
@@ -2897,7 +2926,7 @@ export function App() {
                                       className={idx === 0 ? '' : '-ml-8'}
                                     >
                                       <CardBack
-                                        size="md"
+                                        size="lg"
                                         cardBackDesign={session?.preferences?.cardBack}
                                         cardBackUrl={session?.preferences?.customCardBackUrl}
                                       />
