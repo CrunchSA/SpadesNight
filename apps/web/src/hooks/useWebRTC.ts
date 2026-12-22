@@ -26,6 +26,7 @@ export function useWebRTC(
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const rtcConfigRef = useRef<RTCConfiguration>(DEFAULT_ICE_SERVERS);
+  const [rtcConfigReady, setRtcConfigReady] = useState(false);
   const makingOfferRef = useRef<Map<string, boolean>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -69,6 +70,9 @@ export function useWebRTC(
       })
       .catch(() => {
         // Fall back to default STUN config
+      })
+      .finally(() => {
+        if (!cancelled) setRtcConfigReady(true);
       });
     return () => {
       cancelled = true;
@@ -212,7 +216,7 @@ export function useWebRTC(
   }, [createPeer, sendMessage, setRtcSignalHandler]);
 
   useEffect(() => {
-    if (!roomState || !myUserId) return;
+    if (!roomState || !myUserId || !rtcConfigReady) return;
     const humanPeers = roomState.seats.filter(
       (s) => !s.isBot && s.userId && s.connected && s.userId !== myUserId
     );
@@ -248,7 +252,7 @@ export function useWebRTC(
         }
       }
     }
-  }, [roomState, myUserId, createPeer, sendOffer]);
+  }, [roomState, myUserId, rtcConfigReady, createPeer, sendOffer]);
 
   const toggleCam = useCallback(async () => {
     const next = !camEnabled;
