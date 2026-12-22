@@ -41,12 +41,10 @@ export function VideoPod({
     .slice(0, 2)
     .toUpperCase();
 
-  const sizeClass = isSelf
-    ? 'w-20 sm:w-[clamp(5.5rem,12vw,11rem)] lg:w-40 aspect-video'
-    : 'w-28 sm:w-[clamp(8rem,18vw,21rem)] lg:w-64 aspect-video';
+  const sizeClass = isSelf ? 'w-40 aspect-video' : 'w-64 aspect-video';
   const avatarSizeClass = isSelf
-    ? 'h-6 w-6 text-[10px] sm:h-[clamp(1.5rem,3.5vh,2.5rem)] sm:w-[clamp(1.5rem,3.5vh,2.5rem)] sm:text-xs'
-    : 'h-8 w-8 text-xs sm:h-[clamp(2rem,4.5vh,3.75rem)] sm:w-[clamp(2rem,4.5vh,3.75rem)] sm:text-base';
+    ? 'h-9 w-9 text-xs'
+    : 'h-12 w-12 text-base';
 
   return (
     <div

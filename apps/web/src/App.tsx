@@ -421,13 +421,15 @@ export function App() {
     const update = () => {
       const w = el.clientWidth;
       const h = el.clientHeight;
-      if (window.innerWidth < 1024 || w === 0 || h === 0) {
+      if (w === 0 || h === 0) {
         setStageLayout(null);
       } else {
-        const scale = Math.min(w / 1440, h / 860);
+        const STAGE_W = 1440;
+        const STAGE_H = 1040;
+        const scale = Math.min(w / STAGE_W, h / STAGE_H);
         setStageLayout({
-          width: Math.floor(w / scale),
-          height: Math.floor(h / scale),
+          width: STAGE_W,
+          height: STAGE_H,
           scale,
         });
       }
@@ -1988,12 +1990,20 @@ export function App() {
                   }
                 : undefined
             }
-            className={`flex min-h-0 flex-col gap-2 lg:flex-row ${
-              stageLayout !== null ? '' : 'h-full w-full max-w-7xl'
+            className={`flex min-h-0 gap-2 ${
+              stageLayout !== null
+                ? 'flex-row'
+                : 'h-full w-full max-w-7xl flex-col lg:flex-row'
             }`}
           >
-          {/* Mobile Tab Bar (< lg) */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 p-1 lg:hidden">
+          {/* Mobile Tab Bar (< lg, hidden when stageLayout is active) */}
+          <div
+            className={
+              stageLayout !== null
+                ? 'hidden'
+                : 'grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 p-1 lg:hidden'
+            }
+          >
             <button
               type="button"
               onClick={() => setMobileTab('table')}
@@ -2020,7 +2030,9 @@ export function App() {
 
           <div
             className={`min-h-0 min-w-0 flex-1 flex-col justify-between gap-2 ${
-              mobileTab === 'table' ? 'flex' : 'hidden lg:flex'
+              stageLayout !== null || mobileTab === 'table'
+                ? 'flex'
+                : 'hidden lg:flex'
             }`}
           >
           {/* Scoreboard (click for full game scoring history) */}
@@ -2935,7 +2947,7 @@ export function App() {
 
               {/* Center Trick Area (fixed size so seats never shift) */}
               <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-                <div className="grid h-[clamp(14rem,34vh,26rem)] w-[clamp(18rem,44vw,38rem)] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1 sm:gap-1.5 lg:h-[26rem] lg:w-[38rem]">
+                <div className="grid h-[26rem] w-[38rem] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1.5">
                     {(['north', 'west', 'east', 'south'] as const).map((pos) => {
                       const activeCards =
                         game.currentTrick.length > 0
@@ -3367,7 +3379,7 @@ export function App() {
                             return (
                               <div
                                 key={idx}
-                                className="first:ml-0 -ml-[clamp(3.3rem,11.7vw,7.4rem)] lg:-ml-[7.4rem]"
+                                className="first:ml-0 -ml-[7.4rem]"
                                 style={{
                                   transform: `translateY(${arcDrop}px) rotate(${angle}deg)`,
                                   transformOrigin: 'bottom center',
@@ -3487,8 +3499,10 @@ export function App() {
 
           {/* Side Rail Soundboard (tabbed on mobile, side rail on desktop) */}
           <aside
-            className={`min-h-0 w-full shrink-0 flex-col gap-2.5 rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.6)] ring-1 ring-white/5 backdrop-blur-md lg:w-64 ${
-              mobileTab === 'soundboard' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'
+            className={`min-h-0 shrink-0 flex-col gap-2.5 rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.6)] ring-1 ring-white/5 backdrop-blur-md ${
+              stageLayout !== null
+                ? 'flex w-64'
+                : `w-full lg:w-64 ${mobileTab === 'soundboard' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'}`
             }`}
           >
             <div className="flex items-center justify-between">
@@ -3521,7 +3535,11 @@ export function App() {
               />
             </div>
 
-            <div className="grid min-h-0 flex-1 grid-cols-3 gap-1.5 overflow-y-auto pr-0.5 lg:grid-cols-2">
+            <div
+              className={`grid min-h-0 flex-1 gap-1.5 overflow-y-auto pr-0.5 ${
+                stageLayout !== null ? 'grid-cols-2' : 'grid-cols-3 lg:grid-cols-2'
+              }`}
+            >
               {SOUNDBOARD_CLIPS.map((clip) => (
                 <button
                   key={clip.id}

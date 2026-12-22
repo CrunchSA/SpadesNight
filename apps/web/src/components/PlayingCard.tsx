@@ -18,11 +18,11 @@ interface PlayingCardProps {
 }
 
 const SIZE_CLASSES: Record<NonNullable<PlayingCardProps['size']>, string> = {
-  xs: 'w-[clamp(1.35rem,3.8vw,2.2rem)] aspect-[5/7] rounded',
-  sm: 'w-[clamp(2rem,5.5vw,3.2rem)] aspect-[5/7] rounded-md',
-  md: 'w-[clamp(2.8rem,8.5vw,5.6rem)] lg:w-[5.2rem] aspect-[5/7] rounded-xl',
-  reveal: 'w-[clamp(3.15rem,9.9vw,6.3rem)] lg:w-[5.85rem] aspect-[5/7] rounded-lg',
-  lg: 'w-[clamp(5.25rem,16.5vw,10.5rem)] lg:w-[9.75rem] aspect-[5/7] rounded-xl',
+  xs: 'w-[2.2rem] aspect-[5/7] rounded',
+  sm: 'w-[3.2rem] aspect-[5/7] rounded-md',
+  md: 'w-[5.2rem] aspect-[5/7] rounded-xl',
+  reveal: 'w-[5.85rem] aspect-[5/7] rounded-lg',
+  lg: 'w-[9.75rem] aspect-[5/7] rounded-xl',
 };
 
 const RANK_FILE_NAME: Record<Rank, string> = {
@@ -88,22 +88,22 @@ const CORNER_SIZE_CLASSES: Record<
     frame: 'inset-x-[25%] inset-y-[18%]',
   },
   md: {
-    rank: 'text-sm sm:text-base lg:text-[1.3rem]',
-    suit: 'text-[11px] sm:text-xs lg:text-[0.95rem]',
+    rank: 'text-[1.3rem]',
+    suit: 'text-[0.95rem]',
     tl: 'top-0.5 left-1',
     br: 'right-1 bottom-0.5',
     frame: 'inset-x-[26%] inset-y-[17%]',
   },
   reveal: {
-    rank: 'text-base sm:text-lg lg:text-[1.45rem]',
-    suit: 'text-xs sm:text-sm lg:text-[1.05rem]',
+    rank: 'text-[1.45rem]',
+    suit: 'text-[1.05rem]',
     tl: 'top-0.5 left-1',
     br: 'right-1 bottom-0.5',
     frame: 'inset-x-[26%] inset-y-[17%]',
   },
   lg: {
-    rank: 'text-2xl sm:text-3xl lg:text-[2.45rem]',
-    suit: 'text-lg sm:text-2xl lg:text-[1.75rem]',
+    rank: 'text-[2.45rem]',
+    suit: 'text-[1.75rem]',
     tl: 'top-1 left-1.5',
     br: 'right-1.5 bottom-1',
     frame: 'inset-x-[26%] inset-y-[17%]',
@@ -259,10 +259,10 @@ export function PlayingCard({
                     : size === 'sm'
                       ? 'text-[8px]'
                       : size === 'md'
-                        ? 'text-[8px] sm:text-[9px] lg:text-[10px]'
+                        ? 'text-[10px]'
                         : size === 'reveal'
-                          ? 'text-xs sm:text-sm'
-                          : 'text-sm sm:text-base lg:text-lg'
+                          ? 'text-sm'
+                          : 'text-lg'
                 }`}
               >
                 {suitGlyph}
