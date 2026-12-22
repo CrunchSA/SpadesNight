@@ -20,7 +20,7 @@ const SIZE_CLASSES: Record<NonNullable<PlayingCardProps['size']>, string> = {
   xs: 'w-[clamp(1.35rem,3.8vw,2.2rem)] aspect-[5/7] rounded',
   sm: 'w-[clamp(2rem,5.5vw,3.2rem)] aspect-[5/7] rounded-md',
   md: 'w-[clamp(2.8rem,8.5vw,5.6rem)] lg:w-[5.2rem] aspect-[5/7] rounded-xl',
-  lg: 'w-[clamp(3.5rem,11vw,7rem)] lg:w-[6.5rem] aspect-[5/7] rounded-xl',
+  lg: 'w-[clamp(5.25rem,16.5vw,10.5rem)] lg:w-[9.75rem] aspect-[5/7] rounded-xl',
 };
 
 const RANK_FILE_NAME: Record<Rank, string> = {
@@ -79,9 +79,9 @@ const CORNER_SIZE_CLASSES: Record<
     pad: 'top-1 left-1.5',
   },
   lg: {
-    rank: 'text-base sm:text-xl lg:text-[1.45rem]',
-    suit: 'text-sm sm:text-lg lg:text-[1.2rem]',
-    pad: 'top-1 left-1.5',
+    rank: 'text-xl sm:text-2xl lg:text-[2rem]',
+    suit: 'text-lg sm:text-xl lg:text-[1.6rem]',
+    pad: 'top-1.5 left-2',
   },
 };
 

@@ -93,7 +93,7 @@ export function FannedPlayerHand({
         return (
           <div
             key={`${handNumber}-${card.rank}-${card.suit}`}
-            className="transition-all duration-150 first:ml-0 -ml-[clamp(2.2rem,7.8vw,4.9rem)] lg:-ml-[4.9rem] hover:z-30"
+            className="transition-all duration-150 first:ml-0 -ml-[clamp(3.3rem,11.7vw,7.4rem)] lg:-ml-[7.4rem] hover:z-30"
             style={{
               transform: `translateY(${arcDrop - (isSelected ? 18 : 0)}px) rotate(${angle}deg)`,
               transformOrigin: 'bottom center',
@@ -177,7 +177,7 @@ export function OpponentCardFan({
             return (
               <div
                 key={`${card.rank}-${card.suit}`}
-                className="first:ml-0 -ml-[clamp(2.2rem,7.8vw,4.9rem)] lg:-ml-[4.9rem]"
+                className="first:ml-0 -ml-[clamp(3.3rem,11.7vw,7.4rem)] lg:-ml-[7.4rem]"
                 style={style}
               >
                 <PlayingCard
@@ -229,7 +229,7 @@ export function OpponentCardFan({
           return (
             <div
               key={`${card.rank}-${card.suit}`}
-              className="first:mt-0 -mt-[clamp(3.8rem,12vh,8.4rem)] lg:-mt-[7.5rem]"
+              className="first:mt-0 -mt-[clamp(5.7rem,18vh,12.6rem)] lg:-mt-[11.25rem]"
               style={style}
             >
               <PlayingCard
