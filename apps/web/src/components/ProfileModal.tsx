@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from 'react';
 import { UserSession } from '../stores/useRoomStore';
 import { CARD_BACK_STYLES, FELT_THEMES } from '../theme/tableThemes';
+import { usePwaInstall } from '../utils/pwaInstall';
 import { CardBack } from './PlayingCard';
 
 type ProfileTab = 'customize' | 'my_stats' | 'players' | 'teams' | 'games';
@@ -140,6 +141,8 @@ export function ProfileModal({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [installHelp, setInstallHelp] = useState<string | null>(null);
+  const { canPrompt, isInstalled, promptInstall } = usePwaInstall();
 
   const prefs = session?.preferences ?? DEFAULT_PLAYER_PREFERENCES;
 
@@ -508,6 +511,56 @@ export function ProfileModal({
                     Download Portable Data Backup (.json)
                   </a>
                 </div>
+              </div>
+
+              {/* Install as App */}
+              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-200">
+                      Install as App
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Add SpadesNight to your home screen or desktop for full-screen app launch.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isInstalled}
+                    onClick={async () => {
+                      setInstallHelp(null);
+                      const result = await promptInstall();
+                      if (result === 'accepted') {
+                        setStatusMsg('SpadesNight installed!');
+                      } else if (result === 'unavailable') {
+                        const isIos = /iPad|iPhone|iPod/.test(
+                          navigator.userAgent
+                        );
+                        setInstallHelp(
+                          isIos
+                            ? 'On iPhone/iPad Safari, tap the Share button and choose "Add to Home Screen".'
+                            : 'Use your browser’s Install App icon in the address bar or browser menu (e.g. "Install SpadesNight") to install.'
+                        );
+                      }
+                    }}
+                    className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+                      isInstalled
+                        ? 'cursor-default border border-emerald-500/40 bg-emerald-950/50 text-emerald-300'
+                        : canPrompt
+                          ? 'cursor-pointer bg-emerald-500 text-slate-950 shadow hover:bg-emerald-400'
+                          : 'cursor-pointer border border-slate-700 bg-slate-800 text-slate-200 hover:border-emerald-400/60 hover:bg-slate-700'
+                    }`}
+                  >
+                    {isInstalled
+                      ? 'Installed as App ✓'
+                      : 'Install SpadesNight App'}
+                  </button>
+                </div>
+                {installHelp && (
+                  <p className="mt-2.5 rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-2 text-xs text-amber-200">
+                    {installHelp}
+                  </p>
+                )}
               </div>
             </div>
           )}

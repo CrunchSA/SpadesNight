@@ -2,6 +2,7 @@ import { Component, ErrorInfo, ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
+import './utils/pwaInstall';
 
 class ErrorBoundary extends Component<
   { children: ReactNode },
@@ -41,6 +42,12 @@ class ErrorBoundary extends Component<
     }
     return this.props.children;
   }
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
 }
 
 createRoot(document.getElementById('root')!).render(

@@ -257,6 +257,9 @@ export function App() {
   >({});
   const [goUnderSelected, setGoUnderSelected] = useState<Card[]>([]);
   const [goAloneChecked, setGoAloneChecked] = useState(false);
+  const [hoveredRevealSeat, setHoveredRevealSeat] = useState<SeatIndex | null>(
+    null
+  );
   const [claimAnim, setClaimAnim] = useState<{
     seat: SeatIndex;
     count: number;
@@ -618,6 +621,12 @@ export function App() {
     }
   }, [game]);
 
+  useEffect(() => {
+    if (!game?.revealedStartingHands) {
+      setHoveredRevealSeat(null);
+    }
+  }, [game?.revealedStartingHands]);
+
   const triggerBagTrain = () => {
     setTrainActive(true);
     if (trainTimerRef.current) clearTimeout(trainTimerRef.current);
@@ -651,6 +660,12 @@ export function App() {
     }, 900);
   }, [game]);
 
+  useEffect(() => {
+    if (!game?.revealedStartingHands) {
+      setHoveredRevealSeat(null);
+    }
+  }, [game?.revealedStartingHands]);
+
   // Bag-out event: play mountain.mp3 + train traversing screen when a team hits 10+ bags
   useEffect(() => {
     if (!game || game.gameType !== 'spades') {
@@ -666,6 +681,12 @@ export function App() {
       triggerBagTrain();
     }
   }, [game]);
+
+  useEffect(() => {
+    if (!game?.revealedStartingHands) {
+      setHoveredRevealSeat(null);
+    }
+  }, [game?.revealedStartingHands]);
 
   // Play Boo (11), Sad Trombone (12), or Fanfare (13) when all Spades bids are placed
   useEffect(() => {
@@ -686,6 +707,12 @@ export function App() {
       playMediaClip('Fanfare.ogg');
     }
   }, [game]);
+
+  useEffect(() => {
+    if (!game?.revealedStartingHands) {
+      setHoveredRevealSeat(null);
+    }
+  }, [game?.revealedStartingHands]);
 
   // Play VaseSmash the first time a trump card is played in a hand
   useEffect(() => {
@@ -714,6 +741,12 @@ export function App() {
       }
     }
   }, [game]);
+
+  useEffect(() => {
+    if (!game?.revealedStartingHands) {
+      setHoveredRevealSeat(null);
+    }
+  }, [game?.revealedStartingHands]);
 
   // Shuffle & deal sound when a new hand begins
   useEffect(() => {
@@ -780,6 +813,12 @@ export function App() {
       clearTimeout(clearTimer);
     };
   }, [game]);
+
+  useEffect(() => {
+    if (!game?.revealedStartingHands) {
+      setHoveredRevealSeat(null);
+    }
+  }, [game?.revealedStartingHands]);
 
   const legalCards = useMemo<Card[]>(() => {
     if (!game || !isMyTurn) return [];
@@ -1326,6 +1365,72 @@ export function App() {
     )!;
   };
 
+  const trainBannerContent = (
+    <div className="animate-train-traverse flex w-max flex-col items-center gap-2">
+      <div className="rounded-xl border-2 border-amber-400/80 bg-slate-950/90 px-5 py-1.5 text-xl font-black tracking-widest text-amber-300 shadow-2xl sm:text-3xl">
+        BAG OUT! -100
+      </div>
+      {/* Old Steam Locomotive + Coal Tender SVG */}
+      <svg
+        viewBox="0 0 460 150"
+        className="h-36 w-[30rem] drop-shadow-[0_16px_28px_rgba(0,0,0,0.85)] sm:h-48 sm:w-[40rem]"
+      >
+        {/* Steam puffs */}
+        <circle cx="345" cy="18" r="11" fill="#e2e8f0" opacity="0.75" />
+        <circle cx="322" cy="14" r="14" fill="#cbd5e1" opacity="0.6" />
+        <circle cx="294" cy="12" r="16" fill="#94a3b8" opacity="0.45" />
+
+        {/* Coal Tender (left, trailing behind locomotive) */}
+        <rect x="20" y="55" width="120" height="55" rx="6" fill="#1e293b" stroke="#f59e0b" strokeWidth="2.5" />
+        <path d="M26 55 Q45 35 70 42 Q95 30 134 55 Z" fill="#0f172a" />
+        <rect x="16" y="108" width="128" height="10" rx="3" fill="#475569" />
+        {/* Tender wheels */}
+        <circle cx="48" cy="126" r="14" fill="#334155" stroke="#f59e0b" strokeWidth="3" />
+        <circle cx="48" cy="126" r="4" fill="#fbbf24" />
+        <circle cx="112" cy="126" r="14" fill="#334155" stroke="#f59e0b" strokeWidth="3" />
+        <circle cx="112" cy="126" r="4" fill="#fbbf24" />
+
+        {/* Coupling bar */}
+        <rect x="140" y="96" width="22" height="8" fill="#64748b" />
+
+        {/* Locomotive Cab */}
+        <rect x="162" y="34" width="68" height="76" rx="4" fill="#7f1d1d" stroke="#f59e0b" strokeWidth="2.5" />
+        <path d="M156 34 L236 34 L230 24 L162 24 Z" fill="#0f172a" stroke="#f59e0b" strokeWidth="2" />
+        <rect x="176" y="46" width="38" height="24" rx="3" fill="#bae6fd" stroke="#f59e0b" strokeWidth="2" />
+
+        {/* Boiler */}
+        <rect x="230" y="48" width="145" height="58" rx="8" fill="#1e293b" stroke="#f59e0b" strokeWidth="2.5" />
+        {/* Brass boiler bands */}
+        <rect x="265" y="48" width="5" height="58" fill="#fbbf24" />
+        <rect x="315" y="48" width="5" height="58" fill="#fbbf24" />
+        {/* Steam dome */}
+        <path d="M278 48 Q290 26 302 48 Z" fill="#b45309" stroke="#fbbf24" strokeWidth="2" />
+        {/* Smokestack */}
+        <path d="M342 48 L336 22 L364 22 L358 48 Z" fill="#0f172a" stroke="#fbbf24" strokeWidth="2" />
+        {/* Brass Headlamp */}
+        <rect x="375" y="54" width="14" height="16" rx="2" fill="#fbbf24" />
+        <polygon points="389,54 445,38 445,86 389,70" fill="#fef08a" opacity="0.22" />
+
+        {/* Chassis & Cowcatcher */}
+        <rect x="160" y="106" width="224" height="12" rx="3" fill="#0f172a" />
+        <polygon points="384,118 424,118 384,96" fill="#991b1b" stroke="#f59e0b" strokeWidth="2" />
+
+        {/* Large Driving Wheels + Coupling Rod */}
+        <circle cx="195" cy="122" r="20" fill="#334155" stroke="#f59e0b" strokeWidth="3.5" />
+        <circle cx="195" cy="122" r="5" fill="#fbbf24" />
+        <circle cx="250" cy="122" r="20" fill="#334155" stroke="#f59e0b" strokeWidth="3.5" />
+        <circle cx="250" cy="122" r="5" fill="#fbbf24" />
+        <circle cx="305" cy="122" r="20" fill="#334155" stroke="#f59e0b" strokeWidth="3.5" />
+        <circle cx="305" cy="122" r="5" fill="#fbbf24" />
+        <rect x="195" y="119" width="110" height="6" rx="3" fill="#e2e8f0" />
+
+        {/* Leading pilot wheel */}
+        <circle cx="362" cy="128" r="12" fill="#334155" stroke="#f59e0b" strokeWidth="2.5" />
+        <circle cx="362" cy="128" r="3.5" fill="#fbbf24" />
+      </svg>
+    </div>
+  );
+
   return (
     <div
       className={`flex flex-col bg-slate-950 ${
@@ -1335,7 +1440,7 @@ export function App() {
       }`}
     >
       {activeVideoPopup && roomState?.status !== 'IN_GAME' && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center p-4">
           <video
             key={activeVideoPopup}
             ref={videoPopupRef}
@@ -1348,11 +1453,11 @@ export function App() {
           />
         </div>
       )}
-      {redAlertActive && (
-        <div className="animate-red-alert pointer-events-none fixed inset-0 z-50" />
+      {redAlertActive && roomState?.status !== 'IN_GAME' && (
+        <div className="animate-red-alert pointer-events-none fixed inset-0 z-30" />
       )}
-      {fullScreenNudge && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/70">
+      {fullScreenNudge && roomState?.status !== 'IN_GAME' && (
+        <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/70">
           <img
             src="/media/HaHe.png"
             alt="Nudge!"
@@ -1360,71 +1465,9 @@ export function App() {
           />
         </div>
       )}
-      {trainActive && (
-        <div className="pointer-events-none fixed inset-x-0 top-1/2 z-50 -translate-y-1/2 overflow-hidden">
-          <div className="animate-train-traverse flex w-max flex-col items-center gap-2">
-            <div className="rounded-xl border-2 border-amber-400/80 bg-slate-950/90 px-5 py-1.5 text-xl font-black tracking-widest text-amber-300 shadow-2xl sm:text-3xl">
-              BAG OUT! -100
-            </div>
-            {/* Old Steam Locomotive + Coal Tender SVG */}
-            <svg
-              viewBox="0 0 460 150"
-              className="h-36 w-[30rem] drop-shadow-[0_16px_28px_rgba(0,0,0,0.85)] sm:h-48 sm:w-[40rem]"
-            >
-              {/* Steam puffs */}
-              <circle cx="345" cy="18" r="11" fill="#e2e8f0" opacity="0.75" />
-              <circle cx="322" cy="14" r="14" fill="#cbd5e1" opacity="0.6" />
-              <circle cx="294" cy="12" r="16" fill="#94a3b8" opacity="0.45" />
-
-              {/* Coal Tender (left, trailing behind locomotive) */}
-              <rect x="20" y="55" width="120" height="55" rx="6" fill="#1e293b" stroke="#f59e0b" strokeWidth="2.5" />
-              <path d="M26 55 Q45 35 70 42 Q95 30 134 55 Z" fill="#0f172a" />
-              <rect x="16" y="108" width="128" height="10" rx="3" fill="#475569" />
-              {/* Tender wheels */}
-              <circle cx="48" cy="126" r="14" fill="#334155" stroke="#f59e0b" strokeWidth="3" />
-              <circle cx="48" cy="126" r="4" fill="#fbbf24" />
-              <circle cx="112" cy="126" r="14" fill="#334155" stroke="#f59e0b" strokeWidth="3" />
-              <circle cx="112" cy="126" r="4" fill="#fbbf24" />
-
-              {/* Coupling bar */}
-              <rect x="140" y="96" width="22" height="8" fill="#64748b" />
-
-              {/* Locomotive Cab */}
-              <rect x="162" y="34" width="68" height="76" rx="4" fill="#7f1d1d" stroke="#f59e0b" strokeWidth="2.5" />
-              <path d="M156 34 L236 34 L230 24 L162 24 Z" fill="#0f172a" stroke="#f59e0b" strokeWidth="2" />
-              <rect x="176" y="46" width="38" height="24" rx="3" fill="#bae6fd" stroke="#f59e0b" strokeWidth="2" />
-
-              {/* Boiler */}
-              <rect x="230" y="48" width="145" height="58" rx="8" fill="#1e293b" stroke="#f59e0b" strokeWidth="2.5" />
-              {/* Brass boiler bands */}
-              <rect x="265" y="48" width="5" height="58" fill="#fbbf24" />
-              <rect x="315" y="48" width="5" height="58" fill="#fbbf24" />
-              {/* Steam dome */}
-              <path d="M278 48 Q290 26 302 48 Z" fill="#b45309" stroke="#fbbf24" strokeWidth="2" />
-              {/* Smokestack */}
-              <path d="M342 48 L336 22 L364 22 L358 48 Z" fill="#0f172a" stroke="#fbbf24" strokeWidth="2" />
-              {/* Brass Headlamp */}
-              <rect x="375" y="54" width="14" height="16" rx="2" fill="#fbbf24" />
-              <polygon points="389,54 445,38 445,86 389,70" fill="#fef08a" opacity="0.22" />
-
-              {/* Chassis & Cowcatcher */}
-              <rect x="160" y="106" width="224" height="12" rx="3" fill="#0f172a" />
-              <polygon points="384,118 424,118 384,96" fill="#991b1b" stroke="#f59e0b" strokeWidth="2" />
-
-              {/* Large Driving Wheels + Coupling Rod */}
-              <circle cx="195" cy="122" r="20" fill="#334155" stroke="#f59e0b" strokeWidth="3.5" />
-              <circle cx="195" cy="122" r="5" fill="#fbbf24" />
-              <circle cx="250" cy="122" r="20" fill="#334155" stroke="#f59e0b" strokeWidth="3.5" />
-              <circle cx="250" cy="122" r="5" fill="#fbbf24" />
-              <circle cx="305" cy="122" r="20" fill="#334155" stroke="#f59e0b" strokeWidth="3.5" />
-              <circle cx="305" cy="122" r="5" fill="#fbbf24" />
-              <rect x="195" y="119" width="110" height="6" rx="3" fill="#e2e8f0" />
-
-              {/* Leading pilot wheel */}
-              <circle cx="362" cy="128" r="12" fill="#334155" stroke="#f59e0b" strokeWidth="2.5" />
-              <circle cx="362" cy="128" r="3.5" fill="#fbbf24" />
-            </svg>
-          </div>
+      {trainActive && roomState?.status !== 'IN_GAME' && (
+        <div className="pointer-events-none fixed inset-x-0 top-1/2 z-30 -translate-y-1/2 overflow-hidden">
+          {trainBannerContent}
         </div>
       )}
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -2025,7 +2068,7 @@ export function App() {
             }`}
           >
             {activeVideoPopup && (
-              <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center p-4">
+              <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-4">
                 <video
                   key={activeVideoPopup}
                   ref={videoPopupRef}
@@ -2038,8 +2081,25 @@ export function App() {
                 />
               </div>
             )}
+            {redAlertActive && (
+              <div className="animate-red-alert pointer-events-none absolute inset-0 z-30" />
+            )}
+            {fullScreenNudge && (
+              <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/70">
+                <img
+                  src="/media/HaHe.png"
+                  alt="Nudge!"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            )}
+            {trainActive && (
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 -translate-y-1/2 overflow-hidden">
+                {trainBannerContent}
+              </div>
+            )}
             {/* Floating Action / Bidding / Hand-Complete Overlays (draw over table without shifting seats) */}
-            <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-4">
+            <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center p-4">
               {game.gameType === 'spades' &&
                 game.phase === 'BIDDING' &&
                 isMyTurn && (
@@ -2381,6 +2441,31 @@ export function App() {
                   </div>
                 )}
 
+              {game.revealedStartingHands && hoveredRevealSeat !== null && (
+                <div className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-2">
+                  <div className="rounded-full border border-emerald-400/50 bg-slate-950/90 px-3 py-1 text-xs font-bold text-emerald-300 shadow-lg">
+                    {roomState.seats[hoveredRevealSeat].displayName}&apos;s Starting Hand
+                  </div>
+                  <div className="rounded-2xl bg-slate-950/55 px-6 py-4 shadow-[0_24px_60px_rgba(0,0,0,0.8)] backdrop-blur-[2px]">
+                    <FannedPlayerHand
+                      cards={game.revealedStartingHands[hoveredRevealSeat]}
+                      legalCards={[]}
+                      selectedCards={[]}
+                      isMyTurn={false}
+                      handNumber={game.handNumber}
+                      gameType={game.gameType}
+                      trumpSuit={
+                        game.gameType === 'euchre'
+                          ? (game.trumpSuit ?? null)
+                          : null
+                      }
+                      cardSize="lg"
+                      onPlayCard={() => {}}
+                    />
+                  </div>
+                </div>
+              )}
+
               {(game.phase === 'HAND_COMPLETE' ||
                 game.phase === 'GAME_OVER') && (
                 <div className="pointer-events-auto rounded-xl border border-slate-700/80 bg-slate-900/95 p-4 text-center shadow-2xl">
@@ -2456,7 +2541,7 @@ export function App() {
               )}
             </div>
             {boobsPopups.length > 0 && (
-              <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
+              <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
                 {boobsPopups.map((p) => (
                   <span
                     key={p.id}
@@ -2474,7 +2559,7 @@ export function App() {
               </div>
             )}
             {breakTimeActive ? (
-              <div className="z-30 flex h-full w-full flex-col items-center justify-center gap-4 p-4">
+              <div className="z-40 flex h-full w-full flex-col items-center justify-center gap-4 p-4">
                 {!breakVideoEnded ? (
                   <>
                     <div className="text-sm font-bold text-amber-300">
@@ -2636,22 +2721,39 @@ export function App() {
                         </button>
                       )}
                     </div>
-                    <OpponentCardFan
-                      count={game.handCounts[northSeat.seat]}
-                      orientation="top"
-                      cardBackDesign={session?.preferences?.cardBack}
-                      cardBackUrl={session?.preferences?.customCardBackUrl}
-                      revealedCards={game.revealedStartingHands?.[northSeat.seat]}
-                      gameType={game.gameType}
-                      trumpSuit={
-                      game.gameType === 'euchre'
-                        ? (game.trumpSuit ??
-                          (game.phase === 'CALL_TRUMP_R1'
-                            ? game.turnedUpCard.suit
-                            : null))
-                        : null
-                    }
-                    />
+                    <div
+                      className={
+                        game.revealedStartingHands ? 'cursor-zoom-in' : ''
+                      }
+                      onMouseEnter={() =>
+                        game.revealedStartingHands &&
+                        setHoveredRevealSeat(northSeat.seat)
+                      }
+                      onMouseLeave={() =>
+                        setHoveredRevealSeat((prev) =>
+                          prev === northSeat.seat ? null : prev
+                        )
+                      }
+                    >
+                      <OpponentCardFan
+                        count={game.handCounts[northSeat.seat]}
+                        orientation="top"
+                        cardBackDesign={session?.preferences?.cardBack}
+                        cardBackUrl={session?.preferences?.customCardBackUrl}
+                        revealedCards={
+                          game.revealedStartingHands?.[northSeat.seat]
+                        }
+                        gameType={game.gameType}
+                        trumpSuit={
+                          game.gameType === 'euchre'
+                            ? (game.trumpSuit ??
+                              (game.phase === 'CALL_TRUMP_R1'
+                                ? game.turnedUpCard.suit
+                                : null))
+                            : null
+                        }
+                      />
+                    </div>
                   </div>
                   <TrickStack
                     count={won}
@@ -2794,22 +2896,39 @@ export function App() {
                         }
                       />
                     </div>
-                    <OpponentCardFan
-                      count={game.handCounts[westSeat.seat]}
-                      orientation="left"
-                      cardBackDesign={session?.preferences?.cardBack}
-                      cardBackUrl={session?.preferences?.customCardBackUrl}
-                      revealedCards={game.revealedStartingHands?.[westSeat.seat]}
-                      gameType={game.gameType}
-                      trumpSuit={
-                      game.gameType === 'euchre'
-                        ? (game.trumpSuit ??
-                          (game.phase === 'CALL_TRUMP_R1'
-                            ? game.turnedUpCard.suit
-                            : null))
-                        : null
-                    }
-                    />
+                    <div
+                      className={
+                        game.revealedStartingHands ? 'cursor-zoom-in' : ''
+                      }
+                      onMouseEnter={() =>
+                        game.revealedStartingHands &&
+                        setHoveredRevealSeat(westSeat.seat)
+                      }
+                      onMouseLeave={() =>
+                        setHoveredRevealSeat((prev) =>
+                          prev === westSeat.seat ? null : prev
+                        )
+                      }
+                    >
+                      <OpponentCardFan
+                        count={game.handCounts[westSeat.seat]}
+                        orientation="left"
+                        cardBackDesign={session?.preferences?.cardBack}
+                        cardBackUrl={session?.preferences?.customCardBackUrl}
+                        revealedCards={
+                          game.revealedStartingHands?.[westSeat.seat]
+                        }
+                        gameType={game.gameType}
+                        trumpSuit={
+                          game.gameType === 'euchre'
+                            ? (game.trumpSuit ??
+                              (game.phase === 'CALL_TRUMP_R1'
+                                ? game.turnedUpCard.suit
+                                : null))
+                            : null
+                        }
+                      />
+                    </div>
                   </div>
                 );
               })()}
@@ -2976,22 +3095,39 @@ export function App() {
 
                 return (
                   <div className="flex items-center gap-2">
-                    <OpponentCardFan
-                      count={game.handCounts[eastSeat.seat]}
-                      orientation="right"
-                      cardBackDesign={session?.preferences?.cardBack}
-                      cardBackUrl={session?.preferences?.customCardBackUrl}
-                      revealedCards={game.revealedStartingHands?.[eastSeat.seat]}
-                      gameType={game.gameType}
-                      trumpSuit={
-                      game.gameType === 'euchre'
-                        ? (game.trumpSuit ??
-                          (game.phase === 'CALL_TRUMP_R1'
-                            ? game.turnedUpCard.suit
-                            : null))
-                        : null
-                    }
-                    />
+                    <div
+                      className={
+                        game.revealedStartingHands ? 'cursor-zoom-in' : ''
+                      }
+                      onMouseEnter={() =>
+                        game.revealedStartingHands &&
+                        setHoveredRevealSeat(eastSeat.seat)
+                      }
+                      onMouseLeave={() =>
+                        setHoveredRevealSeat((prev) =>
+                          prev === eastSeat.seat ? null : prev
+                        )
+                      }
+                    >
+                      <OpponentCardFan
+                        count={game.handCounts[eastSeat.seat]}
+                        orientation="right"
+                        cardBackDesign={session?.preferences?.cardBack}
+                        cardBackUrl={session?.preferences?.customCardBackUrl}
+                        revealedCards={
+                          game.revealedStartingHands?.[eastSeat.seat]
+                        }
+                        gameType={game.gameType}
+                        trumpSuit={
+                          game.gameType === 'euchre'
+                            ? (game.trumpSuit ??
+                              (game.phase === 'CALL_TRUMP_R1'
+                                ? game.turnedUpCard.suit
+                                : null))
+                            : null
+                        }
+                      />
+                    </div>
                     <div className="flex flex-col items-center gap-1.5">
                       <VideoPod
                         displayName={eastSeat.displayName}
@@ -3252,12 +3388,26 @@ export function App() {
                       </div>
                     </div>
                   ) : (
-                    <FannedPlayerHand
-                    cards={
-                      game.revealedStartingHands
-                        ? game.revealedStartingHands[southSeat.seat]
-                        : game.myHand
-                    }
+                    <div
+                      className={
+                        game.revealedStartingHands ? 'cursor-zoom-in' : ''
+                      }
+                      onMouseEnter={() =>
+                        game.revealedStartingHands &&
+                        setHoveredRevealSeat(southSeat.seat)
+                      }
+                      onMouseLeave={() =>
+                        setHoveredRevealSeat((prev) =>
+                          prev === southSeat.seat ? null : prev
+                        )
+                      }
+                    >
+                      <FannedPlayerHand
+                        cards={
+                          game.revealedStartingHands
+                            ? game.revealedStartingHands[southSeat.seat]
+                            : game.myHand
+                        }
                     legalCards={
                       game.revealedStartingHands || postBidPause
                         ? []
@@ -3325,6 +3475,7 @@ export function App() {
                       }
                     }}
                   />
+                    </div>
                   )}
                 </div>
               );
