@@ -9,6 +9,9 @@ services:
       PORT: 3001
       HOST: 0.0.0.0
       DATA_DIR: /app/data
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_USERNAME: ${TURN_USERNAME:-spades}
+      TURN_CREDENTIAL: ${TURN_CREDENTIAL:-spades_turn}
     volumes:
       - ${DATA_PATH:-./data}:/app/data
     expose:
@@ -30,3 +33,20 @@ services:
         condition: service_healthy
     ports:
       - "${WEB_PORT:-8080}:80"
+
+  coturn:
+    image: coturn/coturn:latest
+    restart: unless-stopped
+    network_mode: host
+    profiles:
+      - turn
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49152
+      - --max-port=49200
+      - --realm=spadesnight.local
+      - --lt-cred-mech
+      - --user=${TURN_USERNAME:-spades}:${TURN_CREDENTIAL:-spades_turn}
+      - --external-ip=${TURN_EXTERNAL_IP:-}

@@ -24,6 +24,35 @@ app.get('/api/health', async () => {
   return { ok: true, service: 'spades-night-server' };
 });
 
+app.get('/api/rtc-config', async () => {
+  const iceServers: Array<{
+    urls: string | string[];
+    username?: string;
+    credential?: string;
+  }> = [{ urls: 'stun:stun.l.google.com:19302' }];
+
+  const rawTurnUrls = process.env.TURN_URLS?.trim();
+  if (rawTurnUrls) {
+    const urls = rawTurnUrls
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean);
+    if (urls.length > 0) {
+      iceServers.push({
+        urls,
+        ...(process.env.TURN_USERNAME
+          ? { username: process.env.TURN_USERNAME }
+          : {}),
+        ...(process.env.TURN_CREDENTIAL
+          ? { credential: process.env.TURN_CREDENTIAL }
+          : {}),
+      });
+    }
+  }
+
+  return { iceServers };
+});
+
 app.post('/api/auth/guest', async (request, reply) => {
   const schema = z.object({
     displayName: z.string().trim().min(1).max(24),

@@ -2,8 +2,9 @@ import { ProjectedRoomState } from '@spades-night/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRoomStore } from '../stores/useRoomStore';
 
-const ICE_SERVERS: RTCConfiguration = {
+const DEFAULT_ICE_SERVERS: RTCConfiguration = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+  iceCandidatePoolSize: 4,
 };
 
 export function useWebRTC(
@@ -24,6 +25,7 @@ export function useWebRTC(
   const [selectedAudioDeviceId, setSelectedAudioDeviceId] = useState<string>('');
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const rtcConfigRef = useRef<RTCConfiguration>(DEFAULT_ICE_SERVERS);
   const makingOfferRef = useRef<Map<string, boolean>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -51,6 +53,26 @@ export function useWebRTC(
     } catch {
       // Ignore enumerate errors before permission
     }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/rtc-config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { iceServers?: RTCIceServer[] } | null) => {
+        if (!cancelled && data?.iceServers?.length) {
+          rtcConfigRef.current = {
+            iceServers: data.iceServers,
+            iceCandidatePoolSize: 4,
+          };
+        }
+      })
+      .catch(() => {
+        // Fall back to default STUN config
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -93,7 +115,7 @@ export function useWebRTC(
         peersRef.current.delete(peerUserId);
       }
 
-      const pc = new RTCPeerConnection(ICE_SERVERS);
+      const pc = new RTCPeerConnection(rtcConfigRef.current);
       peersRef.current.set(peerUserId, pc);
 
       if (localStreamRef.current) {
