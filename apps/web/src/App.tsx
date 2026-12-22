@@ -3166,7 +3166,7 @@ export function App() {
                             return (
                               <div
                                 key={idx}
-                                className="first:ml-0 -ml-[clamp(1.8rem,6.2vw,4.5rem)] lg:-ml-[4rem]"
+                                className="first:ml-0 -ml-[clamp(2.2rem,7.8vw,4.9rem)] lg:-ml-[4.9rem]"
                                 style={{
                                   transform: `translateY(${arcDrop}px) rotate(${angle}deg)`,
                                   transformOrigin: 'bottom center',

@@ -60,6 +60,31 @@ export function preloadAllCardImages(): void {
   }
 }
 
+const SUIT_GLYPH: Record<Card['suit'], string> = {
+  spades: '♠',
+  hearts: '♥',
+  diamonds: '♦',
+  clubs: '♣',
+};
+
+const CORNER_SIZE_CLASSES: Record<
+  NonNullable<PlayingCardProps['size']>,
+  { rank: string; suit: string; pad: string }
+> = {
+  xs: { rank: 'text-[9px]', suit: 'text-[8px]', pad: 'top-0.5 left-0.5' },
+  sm: { rank: 'text-xs', suit: 'text-[10px]', pad: 'top-0.5 left-1' },
+  md: {
+    rank: 'text-sm sm:text-base lg:text-lg',
+    suit: 'text-xs sm:text-sm lg:text-base',
+    pad: 'top-1 left-1.5',
+  },
+  lg: {
+    rank: 'text-base sm:text-xl lg:text-[1.45rem]',
+    suit: 'text-sm sm:text-lg lg:text-[1.2rem]',
+    pad: 'top-1 left-1.5',
+  },
+};
+
 export function CardBack({
   size = 'sm',
   cardBackUrl,
@@ -135,6 +160,10 @@ export function PlayingCard({
     );
   }
 
+  const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
+  const cornerCls = CORNER_SIZE_CLASSES[size];
+  const suitGlyph = SUIT_GLYPH[card.suit];
+
   return (
     <button
       type="button"
@@ -155,13 +184,37 @@ export function PlayingCard({
               : 'cursor-pointer border-stone-300 hover:-translate-y-3 hover:z-30 hover:shadow-[0_16px_30px_rgba(0,0,0,0.7)]'
       } ${className}`}
     >
-      <img
-        src={getCardImageSrc(card)}
-        alt={`${card.rank} of ${card.suit}`}
-        className="h-full w-full object-contain bg-white"
-        decoding="sync"
-        draggable={false}
-      />
+      {/* Smaller centered artwork (clips out original tiny SVG corners) */}
+      <div className="pointer-events-none absolute inset-[16%] flex items-center justify-center">
+        <img
+          src={getCardImageSrc(card)}
+          alt={`${card.rank} of ${card.suit}`}
+          className="h-full w-full scale-[1.18] bg-white object-contain"
+          style={{ clipPath: 'inset(10% 14% 10% 14%)' }}
+          decoding="sync"
+          draggable={false}
+        />
+      </div>
+
+      {/* Larger top-left corner index */}
+      <div
+        className={`pointer-events-none absolute ${cornerCls.pad} flex flex-col items-center leading-none font-black tracking-tighter ${
+          isRed ? 'text-red-600' : 'text-slate-900'
+        }`}
+      >
+        <span className={cornerCls.rank}>{card.rank}</span>
+        <span className={`-mt-0.5 ${cornerCls.suit}`}>{suitGlyph}</span>
+      </div>
+
+      {/* Larger bottom-right corner index (rotated 180deg) */}
+      <div
+        className={`pointer-events-none absolute right-1.5 bottom-1 flex rotate-180 flex-col items-center leading-none font-black tracking-tighter ${
+          size === 'xs' ? 'right-0.5 bottom-0.5' : size === 'sm' ? 'right-1 bottom-0.5' : ''
+        } ${isRed ? 'text-red-600' : 'text-slate-900'}`}
+      >
+        <span className={cornerCls.rank}>{card.rank}</span>
+        <span className={`-mt-0.5 ${cornerCls.suit}`}>{suitGlyph}</span>
+      </div>
 
       {isTrump && (
         <div className="pointer-events-none absolute inset-0 bg-amber-400/10" />
