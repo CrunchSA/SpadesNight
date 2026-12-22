@@ -69,19 +69,35 @@ const SUIT_GLYPH: Record<Card['suit'], string> = {
 
 const CORNER_SIZE_CLASSES: Record<
   NonNullable<PlayingCardProps['size']>,
-  { rank: string; suit: string; pad: string }
+  { rank: string; suit: string; tl: string; br: string; frame: string }
 > = {
-  xs: { rank: 'text-[9px]', suit: 'text-[8px]', pad: 'top-0.5 left-0.5' },
-  sm: { rank: 'text-xs', suit: 'text-[10px]', pad: 'top-0.5 left-1' },
+  xs: {
+    rank: 'text-[10px]',
+    suit: 'text-[8px]',
+    tl: 'top-0.5 left-0.5',
+    br: 'right-0.5 bottom-0.5',
+    frame: 'inset-x-[24%] inset-y-[18%]',
+  },
+  sm: {
+    rank: 'text-sm',
+    suit: 'text-xs',
+    tl: 'top-0.5 left-1',
+    br: 'right-1 bottom-0.5',
+    frame: 'inset-x-[25%] inset-y-[18%]',
+  },
   md: {
-    rank: 'text-sm sm:text-base lg:text-lg',
-    suit: 'text-xs sm:text-sm lg:text-base',
-    pad: 'top-1 left-1.5',
+    rank: 'text-base sm:text-lg lg:text-[1.35rem]',
+    suit: 'text-xs sm:text-sm lg:text-[1rem]',
+    tl: 'top-1 left-1',
+    br: 'right-1 bottom-1',
+    frame: 'inset-x-[25%] inset-y-[18%]',
   },
   lg: {
-    rank: 'text-xl sm:text-2xl lg:text-[2rem]',
-    suit: 'text-lg sm:text-xl lg:text-[1.6rem]',
-    pad: 'top-1.5 left-2',
+    rank: 'text-2xl sm:text-3xl lg:text-[2.45rem]',
+    suit: 'text-lg sm:text-2xl lg:text-[1.75rem]',
+    tl: 'top-1 left-1.5',
+    br: 'right-1.5 bottom-1',
+    frame: 'inset-x-[26%] inset-y-[17%]',
   },
 };
 
@@ -170,55 +186,57 @@ export function PlayingCard({
       disabled={disabled}
       onClick={onClick}
       style={style}
-      className={`group relative overflow-hidden border bg-white shadow-[0_8px_20px_rgba(0,0,0,0.55)] transition-all duration-150 select-none ${
+      className={`group relative overflow-hidden border transition-all duration-150 select-none ${
+        isTrump ? 'bg-[#cca818]' : 'bg-[#e6e6e8]'
+      } shadow-[0_8px_20px_rgba(0,0,0,0.55)] ${
         SIZE_CLASSES[size]
       } ${
         disabled
           ? isTrump
-            ? 'cursor-default border-amber-400 ring-2 ring-amber-400/50'
-            : 'cursor-default border-stone-300'
+            ? 'cursor-default border-amber-900/70'
+            : 'cursor-default border-stone-700/70'
           : playable
-            ? 'cursor-pointer border-emerald-400 ring-2 ring-emerald-400/70 shadow-[0_8px_22px_rgba(16,185,129,0.28)] hover:-translate-y-4 hover:z-30 hover:shadow-[0_18px_34px_rgba(0,0,0,0.75)] active:translate-y-0'
+            ? 'cursor-pointer border-emerald-400 ring-2 ring-emerald-400/75 shadow-[0_8px_22px_rgba(16,185,129,0.3)] hover:-translate-y-4 hover:z-30 hover:shadow-[0_18px_34px_rgba(0,0,0,0.75)] active:translate-y-0'
             : isTrump
-              ? 'cursor-pointer border-amber-400 ring-2 ring-amber-400/45 hover:-translate-y-3 hover:z-30 hover:shadow-[0_16px_30px_rgba(0,0,0,0.7)]'
-              : 'cursor-pointer border-stone-300 hover:-translate-y-3 hover:z-30 hover:shadow-[0_16px_30px_rgba(0,0,0,0.7)]'
+              ? 'cursor-pointer border-amber-900/70 hover:-translate-y-3 hover:z-30 hover:shadow-[0_16px_30px_rgba(0,0,0,0.7)]'
+              : 'cursor-pointer border-stone-700/70 hover:-translate-y-3 hover:z-30 hover:shadow-[0_16px_30px_rgba(0,0,0,0.7)]'
       } ${className}`}
     >
-      {/* Smaller centered artwork (clips out original tiny SVG corners) */}
-      <div className="pointer-events-none absolute inset-[16%] flex items-center justify-center">
+      {/* Framed inner center artwork box */}
+      <div
+        className={`pointer-events-none absolute ${cornerCls.frame} flex items-center justify-center overflow-hidden border bg-white ${
+          isRed ? 'border-red-600/70' : 'border-slate-800/75'
+        }`}
+      >
         <img
           src={getCardImageSrc(card)}
           alt={`${card.rank} of ${card.suit}`}
-          className="h-full w-full scale-[1.18] bg-white object-contain"
-          style={{ clipPath: 'inset(10% 14% 10% 14%)' }}
+          className="h-full w-full scale-[1.32] bg-white object-contain"
+          style={{ clipPath: 'inset(12% 18% 12% 18%)' }}
           decoding="sync"
           draggable={false}
         />
       </div>
 
-      {/* Larger top-left corner index */}
+      {/* Large top-left corner index */}
       <div
-        className={`pointer-events-none absolute ${cornerCls.pad} flex flex-col items-center leading-none font-black tracking-tighter ${
-          isRed ? 'text-red-600' : 'text-slate-900'
+        className={`pointer-events-none absolute ${cornerCls.tl} flex flex-col items-center leading-[0.88] font-bold tracking-tighter ${
+          isRed ? 'text-red-600' : 'text-black'
         }`}
       >
         <span className={cornerCls.rank}>{card.rank}</span>
-        <span className={`-mt-0.5 ${cornerCls.suit}`}>{suitGlyph}</span>
+        <span className={cornerCls.suit}>{suitGlyph}</span>
       </div>
 
-      {/* Larger bottom-right corner index (rotated 180deg) */}
+      {/* Large bottom-right corner index (rotated 180deg) */}
       <div
-        className={`pointer-events-none absolute right-1.5 bottom-1 flex rotate-180 flex-col items-center leading-none font-black tracking-tighter ${
-          size === 'xs' ? 'right-0.5 bottom-0.5' : size === 'sm' ? 'right-1 bottom-0.5' : ''
-        } ${isRed ? 'text-red-600' : 'text-slate-900'}`}
+        className={`pointer-events-none absolute ${cornerCls.br} flex rotate-180 flex-col items-center leading-[0.88] font-bold tracking-tighter ${
+          isRed ? 'text-red-600' : 'text-black'
+        }`}
       >
         <span className={cornerCls.rank}>{card.rank}</span>
-        <span className={`-mt-0.5 ${cornerCls.suit}`}>{suitGlyph}</span>
+        <span className={cornerCls.suit}>{suitGlyph}</span>
       </div>
-
-      {isTrump && (
-        <div className="pointer-events-none absolute inset-0 bg-amber-400/10" />
-      )}
 
       {/* Optional Euchre Bower indicator */}
       {bowerBadge && (
