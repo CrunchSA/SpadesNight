@@ -19,8 +19,8 @@ interface PlayingCardProps {
 const SIZE_CLASSES: Record<NonNullable<PlayingCardProps['size']>, string> = {
   xs: 'w-[clamp(1.35rem,3.8vw,2.2rem)] aspect-[5/7] rounded',
   sm: 'w-[clamp(2rem,5.5vw,3.2rem)] aspect-[5/7] rounded-md',
-  md: 'w-[clamp(2.8rem,8.5vw,5.6rem)] aspect-[5/7] rounded-xl',
-  lg: 'w-[clamp(3.5rem,11vw,7rem)] aspect-[5/7] rounded-xl',
+  md: 'w-[clamp(2.8rem,8.5vw,5.6rem)] lg:w-[5.2rem] aspect-[5/7] rounded-xl',
+  lg: 'w-[clamp(3.5rem,11vw,7rem)] lg:w-[6.5rem] aspect-[5/7] rounded-xl',
 };
 
 const RANK_FILE_NAME: Record<Rank, string> = {

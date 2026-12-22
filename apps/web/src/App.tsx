@@ -229,6 +229,8 @@ export function App() {
   const [activeVideoPopup, setActiveVideoPopup] = useState<string | null>(null);
   const videoPopupRef = useRef<HTMLVideoElement | null>(null);
   const [mobileTab, setMobileTab] = useState<'table' | 'soundboard'>('table');
+  const stageWrapperRef = useRef<HTMLDivElement | null>(null);
+  const [stageScale, setStageScale] = useState<number | null>(null);
   const [dismissedDisconnectSeats, setDismissedDisconnectSeats] = useState<
     Record<number, string>
   >({});
@@ -388,6 +390,28 @@ export function App() {
       if (claimTimerRef.current) clearTimeout(claimTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    const el = stageWrapperRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (window.innerWidth < 1024 || w === 0 || h === 0) {
+        setStageScale(null);
+      } else {
+        setStageScale(Math.min(w / 1480, h / 880));
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener('resize', update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [roomState?.status]);
 
   const game = roomState?.gameState ?? null;
 
@@ -1867,7 +1891,26 @@ export function App() {
       )}
 
       {roomState.status === 'IN_GAME' && game && (
-        <div className="mx-auto mt-2 flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-2 lg:flex-row">
+        <div
+          ref={stageWrapperRef}
+          className="mt-2 flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
+        >
+          <div
+            style={
+              stageScale !== null
+                ? {
+                    width: 1480,
+                    height: 880,
+                    transform: `scale(${stageScale})`,
+                    transformOrigin: 'center center',
+                    flexShrink: 0,
+                  }
+                : undefined
+            }
+            className={`flex min-h-0 flex-col gap-2 lg:flex-row ${
+              stageScale !== null ? '' : 'h-full w-full max-w-7xl'
+            }`}
+          >
           {/* Mobile Tab Bar (< lg) */}
           <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 p-1 lg:hidden">
             <button
@@ -3226,6 +3269,7 @@ export function App() {
               </div>
             )}
           </aside>
+        </div>
         </div>
       )}
 
