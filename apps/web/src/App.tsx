@@ -231,7 +231,11 @@ export function App() {
   const videoPopupRef = useRef<HTMLVideoElement | null>(null);
   const [mobileTab, setMobileTab] = useState<'table' | 'soundboard'>('table');
   const stageWrapperRef = useRef<HTMLDivElement | null>(null);
-  const [stageScale, setStageScale] = useState<number | null>(null);
+  const [stageLayout, setStageLayout] = useState<{
+    width: number;
+    height: number;
+    scale: number;
+  } | null>(null);
   const [dismissedDisconnectSeats, setDismissedDisconnectSeats] = useState<
     Record<number, string>
   >({});
@@ -399,9 +403,14 @@ export function App() {
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (window.innerWidth < 1024 || w === 0 || h === 0) {
-        setStageScale(null);
+        setStageLayout(null);
       } else {
-        setStageScale(Math.min(w / 1480, h / 880));
+        const scale = Math.min(w / 1440, h / 860);
+        setStageLayout({
+          width: Math.floor(w / scale),
+          height: Math.floor(h / scale),
+          scale,
+        });
       }
     };
     update();
@@ -1909,19 +1918,19 @@ export function App() {
         >
           <div
             style={
-              stageScale !== null
+              stageLayout !== null
                 ? {
                     position: 'absolute',
-                    width: 1480,
-                    height: 880,
-                    transform: `scale(${stageScale})`,
+                    width: stageLayout.width,
+                    height: stageLayout.height,
+                    transform: `scale(${stageLayout.scale})`,
                     transformOrigin: 'center center',
                     flexShrink: 0,
                   }
                 : undefined
             }
             className={`flex min-h-0 flex-col gap-2 lg:flex-row ${
-              stageScale !== null ? '' : 'h-full w-full max-w-7xl'
+              stageLayout !== null ? '' : 'h-full w-full max-w-7xl'
             }`}
           >
           {/* Mobile Tab Bar (< lg) */}
@@ -1951,7 +1960,7 @@ export function App() {
           </div>
 
           <div
-            className={`min-h-0 flex-1 flex-col justify-between gap-2 ${
+            className={`min-h-0 min-w-0 flex-1 flex-col justify-between gap-2 ${
               mobileTab === 'table' ? 'flex' : 'hidden lg:flex'
             }`}
           >

@@ -87,11 +87,11 @@ const CORNER_SIZE_CLASSES: Record<
     frame: 'inset-x-[25%] inset-y-[18%]',
   },
   md: {
-    rank: 'text-base sm:text-lg lg:text-[1.35rem]',
-    suit: 'text-xs sm:text-sm lg:text-[1rem]',
-    tl: 'top-1 left-1',
-    br: 'right-1 bottom-1',
-    frame: 'inset-x-[25%] inset-y-[18%]',
+    rank: 'text-sm sm:text-base lg:text-[1.3rem]',
+    suit: 'text-[11px] sm:text-xs lg:text-[0.95rem]',
+    tl: 'top-0.5 left-1',
+    br: 'right-1 bottom-0.5',
+    frame: 'inset-x-[26%] inset-y-[17%]',
   },
   reveal: {
     rank: 'text-base sm:text-lg lg:text-[1.45rem]',
@@ -245,7 +245,7 @@ export function PlayingCard({
                     : size === 'sm'
                       ? 'text-[8px]'
                       : size === 'md'
-                        ? 'text-[10px] sm:text-xs'
+                        ? 'text-[8px] sm:text-[9px] lg:text-[10px]'
                         : size === 'reveal'
                           ? 'text-xs sm:text-sm'
                           : 'text-sm sm:text-base lg:text-lg'
