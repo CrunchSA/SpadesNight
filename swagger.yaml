@@ -1,0 +1,677 @@
+openapi: 3.0.3
+info:
+  title: SpadesNight API
+  version: 1.0.0
+  description: |
+    REST API for SpadesNight (Private Multiplayer Spades & Euchre).
+
+    **WebSocket Protocol (`GET /ws`)**: Real-time gameplay, WebRTC signaling, soundboard, nudges, and Break Time are handled over WebSocket (`/ws`) using JSON messages with a `type` discriminator (`JOIN_ROOM`, `CLAIM_SEAT`, `TOGGLE_BOT`, `KICK_TO_BOT`, `UPDATE_RULES`, `START_GAME`, `NEXT_HAND`, `GAME_ACTION`, `RTC_SIGNAL`, `MEDIA_STATE`, `SOUNDBOARD_PLAY`, `NUDGE_PLAYER`, `BREAK_TIME`, `PING`). See `API.md` for full WebSocket message schemas.
+servers:
+  - url: http://localhost:3001
+    description: Local Express API Server
+  - url: http://localhost:5173
+    description: Local Vite Dev Proxy / Nginx Proxy
+tags:
+  - name: Health
+    description: Server health check
+  - name: Profiles
+    description: Guest profiles, cross-device linking, and table customization
+  - name: Stats
+    description: Player/team leaderboards, completed game history, and data backup
+  - name: Rooms
+    description: Active game room creation and lobby discovery
+
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Server health check
+      responses:
+        '200':
+          description: Server is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, service]
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  service:
+                    type: string
+                    example: spades-night-server
+
+  /api/auth/guest:
+    post:
+      tags: [Profiles]
+      summary: Create or retrieve a guest profile
+      description: Creates a new persistent player profile or retrieves/updates an existing profile when `profileId` is provided.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 24
+                  example: Chris
+                profileId:
+                  type: string
+                  format: uuid
+                  nullable: true
+      responses:
+        '200':
+          description: Guest session profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestSessionResponse'
+        '400':
+          description: Missing or invalid displayName
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/profile/link:
+    post:
+      tags: [Profiles]
+      summary: Link another device using a profile code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profileCode]
+              properties:
+                profileCode:
+                  type: string
+                  minLength: 4
+                  maxLength: 16
+                  example: ABCD1234
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 24
+                  description: Optional new display name to update on the profile
+      responses:
+        '200':
+          description: Linked guest session profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestSessionResponse'
+        '400':
+          description: Invalid profileCode format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Profile code not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/profile/{id}:
+    get:
+      tags: [Profiles]
+      summary: Fetch player profile and statistics
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Player profile, preferences, and Spades/Euchre stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerProfileSummary'
+        '404':
+          description: Profile not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/profile/name:
+    patch:
+      tags: [Profiles]
+      summary: Update saved display name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, displayName]
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 24
+                  example: NewNickname
+      responses:
+        '200':
+          description: Updated profile summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, displayName, profileCode, preferences]
+                properties:
+                  userId:
+                    type: string
+                    format: uuid
+                  displayName:
+                    type: string
+                  profileCode:
+                    type: string
+                  preferences:
+                    $ref: '#/components/schemas/PlayerPreferences'
+        '400':
+          description: Invalid displayName
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Profile not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/profile/preferences:
+    patch:
+      tags: [Profiles]
+      summary: Update table customization preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, preferences]
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+                preferences:
+                  $ref: '#/components/schemas/PlayerPreferencesPatch'
+      responses:
+        '200':
+          description: Updated preferences
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [preferences]
+                properties:
+                  preferences:
+                    $ref: '#/components/schemas/PlayerPreferences'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Profile not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/profile/card-back:
+    post:
+      tags: [Profiles]
+      summary: Upload a custom card back image
+      description: Uploads a custom card back image (max 512 KB, PNG, JPEG, or WebP), stores it in persistent storage, and sets `cardBack` to `custom`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, mimeType, base64]
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+                mimeType:
+                  type: string
+                  enum: [image/png, image/jpeg, image/webp]
+                base64:
+                  type: string
+                  description: Base64-encoded image bytes (max 512 KB decoded)
+      responses:
+        '200':
+          description: Updated preferences with customCardBackUrl
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [preferences]
+                properties:
+                  preferences:
+                    $ref: '#/components/schemas/PlayerPreferences'
+        '400':
+          description: Unsupported MIME type, file > 512 KB, or profile not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/card-backs/{filename}:
+    get:
+      tags: [Profiles]
+      summary: Serve an uploaded custom card back image
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+            example: 550e8400-e29b-41d4-a716-446655440000.jpg
+      responses:
+        '200':
+          description: Custom card back image bytes (`Cache-Control: public, max-age=31536000`)
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: File not found or invalid filename
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/stats:
+    get:
+      tags: [Stats]
+      summary: Get aggregated player and team leaderboards
+      responses:
+        '200':
+          description: Player and team statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [players, teams]
+                properties:
+                  players:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlayerProfileSummary'
+                  teams:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeamGameStats'
+
+  /api/games:
+    get:
+      tags: [Stats]
+      summary: List recent completed games
+      description: Returns up to the 100 most recent completed GameRecord entries (newest first).
+      responses:
+        '200':
+          description: Completed game records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [games]
+                properties:
+                  games:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GameRecord'
+
+  /api/games/{id}:
+    get:
+      tags: [Stats]
+      summary: Get a single completed game record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Completed game record with per-seat stats and hand history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [game]
+                properties:
+                  game:
+                    $ref: '#/components/schemas/GameRecord'
+        '404':
+          description: Game not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/backup:
+    get:
+      tags: [Stats]
+      summary: Download full persistent data backup
+      description: Downloads the complete persistent store (`profiles`, `teams`, `games`) as `spadesnight-backup.json`.
+      responses:
+        '200':
+          description: JSON backup file
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profiles:
+                    type: object
+                    additionalProperties: true
+                  teams:
+                    type: object
+                    additionalProperties: true
+                  games:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GameRecord'
+
+  /api/rooms:
+    get:
+      tags: [Rooms]
+      summary: List active rooms and lobbies
+      responses:
+        '200':
+          description: Active rooms for landing page browser
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rooms]
+                properties:
+                  rooms:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RoomSummary'
+    post:
+      tags: [Rooms]
+      summary: Create a new game room
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hostUserId]
+              properties:
+                hostUserId:
+                  type: string
+                  format: uuid
+                gameType:
+                  type: string
+                  enum: [spades, euchre]
+                  default: spades
+                rules:
+                  $ref: '#/components/schemas/GameRulesConfig'
+      responses:
+        '200':
+          description: Created room code and game type
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roomCode, gameType]
+                properties:
+                  roomCode:
+                    type: string
+                    example: ABC123
+                  gameType:
+                    type: string
+                    enum: [spades, euchre]
+
+  /api/rooms/{code}:
+    get:
+      tags: [Rooms]
+      summary: Check if a room exists and get its summary
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            example: ABC123
+      responses:
+        '200':
+          description: Room summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roomCode, status, gameType]
+                properties:
+                  roomCode:
+                    type: string
+                    example: ABC123
+                  status:
+                    type: string
+                    enum: [LOBBY, IN_GAME]
+                  gameType:
+                    type: string
+                    enum: [spades, euchre]
+        '404':
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: Profile not found
+
+    FeltColor:
+      type: string
+      enum: [green, blue, burgundy, black, brown]
+
+    CardBackId:
+      type: string
+      enum: [royal, crimson, emerald, obsidian, artdeco, custom]
+
+    PlayerPreferences:
+      type: object
+      required: [feltColor, cardBack, customCardBackUrl]
+      properties:
+        feltColor:
+          $ref: '#/components/schemas/FeltColor'
+        cardBack:
+          $ref: '#/components/schemas/CardBackId'
+        customCardBackUrl:
+          type: string
+          nullable: true
+          example: /api/card-backs/uuid.jpg?v=1734630000000
+
+    PlayerPreferencesPatch:
+      type: object
+      properties:
+        feltColor:
+          $ref: '#/components/schemas/FeltColor'
+        cardBack:
+          $ref: '#/components/schemas/CardBackId'
+        customCardBackUrl:
+          type: string
+          nullable: true
+
+    GuestSessionResponse:
+      type: object
+      required: [userId, displayName, profileCode, preferences, authType]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        profileCode:
+          type: string
+          example: ABCD1234
+        preferences:
+          $ref: '#/components/schemas/PlayerPreferences'
+        authType:
+          type: string
+          enum: [guest]
+
+    PlayerGameStats:
+      type: object
+      properties:
+        gamesPlayed:
+          type: integer
+        gamesWon:
+          type: integer
+        handsPlayed:
+          type: integer
+        tricksWon:
+          type: integer
+        totalPoints:
+          type: integer
+        nilsBid:
+          type: integer
+        nilsWon:
+          type: integer
+        blindNilsBid:
+          type: integer
+        blindNilsWon:
+          type: integer
+        euchresForced:
+          type: integer
+        euchredCount:
+          type: integer
+
+    PlayerProfileSummary:
+      type: object
+      required: [profileId, displayName, profileCode, preferences, spades, euchre]
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        profileCode:
+          type: string
+        preferences:
+          $ref: '#/components/schemas/PlayerPreferences'
+        spades:
+          $ref: '#/components/schemas/PlayerGameStats'
+        euchre:
+          $ref: '#/components/schemas/PlayerGameStats'
+
+    TeamGameStats:
+      type: object
+      properties:
+        teamKey:
+          type: string
+        playerNames:
+          type: array
+          items:
+            type: string
+        gamesPlayed:
+          type: integer
+        gamesWon:
+          type: integer
+        spadesPlayed:
+          type: integer
+        spadesWon:
+          type: integer
+        euchrePlayed:
+          type: integer
+        euchreWon:
+          type: integer
+
+    GameRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        roomCode:
+          type: string
+        gameType:
+          type: string
+          enum: [spades, euchre]
+        completedAt:
+          type: string
+          format: date-time
+        winner:
+          type: string
+        scores:
+          type: object
+          additionalProperties:
+            type: integer
+        seats:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        hands:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    RoomSummary:
+      type: object
+      required: [roomCode, gameType, status, seatedCount, openSeats, players]
+      properties:
+        roomCode:
+          type: string
+          example: ABC123
+        gameType:
+          type: string
+          enum: [spades, euchre]
+        status:
+          type: string
+          enum: [LOBBY, IN_GAME]
+        seatedCount:
+          type: integer
+        openSeats:
+          type: integer
+        players:
+          type: array
+          items:
+            type: string
+
+    GameRulesConfig:
+      type: object
+      description: Optional Spades / Euchre house rules configuration
+      additionalProperties: true

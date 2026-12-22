@@ -84,14 +84,63 @@ function StatBox({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+function formatPct(part: number, total: number): string {
+  return total > 0 ? `${Math.round((part / total) * 100)}%` : '—';
+}
+
+function computeStreak(outcomes: boolean[]): {
+  label: string;
+  isWin: boolean | null;
+} {
+  if (outcomes.length === 0) return { label: '—', isWin: null };
+  const first = outcomes[0];
+  let count = 0;
+  for (const won of outcomes) {
+    if (won === first) count++;
+    else break;
+  }
+  return { label: `${first ? 'W' : 'L'}${count}`, isWin: first };
+}
+
+function getPlayerStreak(
+  games: GameRecord[],
+  profileId: string,
+  filter: 'all' | 'spades' | 'euchre'
+) {
+  const outcomes: boolean[] = [];
+  for (const g of games) {
+    if (filter !== 'all' && g.gameType !== filter) continue;
+    const p = g.players.find((pl) => pl.profileId === profileId);
+    if (!p) continue;
+    outcomes.push(p.team === g.winnerTeam);
+  }
+  return computeStreak(outcomes);
+}
+
+function getTeamStreak(
+  games: GameRecord[],
+  playerIds: [string, string],
+  gameType: 'spades' | 'euchre'
+) {
+  const outcomes: boolean[] = [];
+  for (const g of games) {
+    if (g.gameType !== gameType) continue;
+    const p1 = g.players.find((pl) => pl.profileId === playerIds[0]);
+    const p2 = g.players.find((pl) => pl.profileId === playerIds[1]);
+    if (!p1 || !p2 || p1.team !== p2.team) continue;
+    outcomes.push(p1.team === g.winnerTeam);
+  }
+  return computeStreak(outcomes);
+}
+
 function combineStats(a: PlayerGameStats, b: PlayerGameStats) {
   const gamesPlayed = a.gamesPlayed + b.gamesPlayed;
   const gamesWon = a.gamesWon + b.gamesWon;
   return {
     gamesPlayed,
     gamesWon,
-    winRate:
-      gamesPlayed > 0 ? `${Math.round((gamesWon / gamesPlayed) * 100)}%` : '—',
+    winRate: formatPct(gamesWon, gamesPlayed),
+    lossRate: formatPct(gamesPlayed - gamesWon, gamesPlayed),
     handsPlayed: a.handsPlayed + b.handsPlayed,
     tricksWon: a.tricksWon + b.tricksWon,
     totalPoints: a.totalPoints + b.totalPoints,
@@ -592,14 +641,26 @@ export function ProfileModal({
                 </p>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-6">
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <StatBox label="Games Played" value={activeStats.gamesPlayed} />
                     <StatBox label="Games Won" value={activeStats.gamesWon} />
                     <StatBox
                       label="Win %"
+                      value={formatPct(activeStats.gamesWon, activeStats.gamesPlayed)}
+                    />
+                    <StatBox
+                      label="Loss %"
+                      value={formatPct(
+                        activeStats.gamesPlayed - activeStats.gamesWon,
+                        activeStats.gamesPlayed
+                      )}
+                    />
+                    <StatBox
+                      label="Current Streak"
                       value={
-                        activeStats.gamesPlayed > 0
-                          ? `${Math.round((activeStats.gamesWon / activeStats.gamesPlayed) * 100)}%`
+                        myProfile
+                          ? getPlayerStreak(games, myProfile.profileId, gameFilter)
+                              .label
                           : '—'
                       }
                     />
@@ -763,6 +824,8 @@ export function ProfileModal({
                         <th className="px-3 py-2">Games</th>
                         <th className="px-3 py-2">Wins</th>
                         <th className="px-3 py-2">Win %</th>
+                        <th className="px-3 py-2">Loss %</th>
+                        <th className="px-3 py-2">Streak</th>
                         <th className="px-3 py-2">Hands</th>
                         <th className="px-3 py-2">Tricks</th>
                         <th className="px-3 py-2">Points</th>
@@ -775,11 +838,21 @@ export function ProfileModal({
                             ? combineStats(p.spades, p.euchre)
                             : {
                                 ...p[boardFilter],
-                                winRate:
-                                  p[boardFilter].gamesPlayed > 0
-                                    ? `${Math.round((p[boardFilter].gamesWon / p[boardFilter].gamesPlayed) * 100)}%`
-                                    : '—',
+                                winRate: formatPct(
+                                  p[boardFilter].gamesWon,
+                                  p[boardFilter].gamesPlayed
+                                ),
+                                lossRate: formatPct(
+                                  p[boardFilter].gamesPlayed -
+                                    p[boardFilter].gamesWon,
+                                  p[boardFilter].gamesPlayed
+                                ),
                               };
+                        const streak = getPlayerStreak(
+                          games,
+                          p.profileId,
+                          boardFilter
+                        );
                         return (
                           <tr key={p.profileId}>
                             <td className="px-3 py-2 font-semibold text-slate-200">
@@ -795,6 +868,20 @@ export function ProfileModal({
                               {row.gamesWon}
                             </td>
                             <td className="px-3 py-2">{row.winRate}</td>
+                            <td className="px-3 py-2 text-rose-300">
+                              {row.lossRate}
+                            </td>
+                            <td
+                              className={`px-3 py-2 font-bold ${
+                                streak.isWin === true
+                                  ? 'text-emerald-400'
+                                  : streak.isWin === false
+                                    ? 'text-rose-400'
+                                    : 'text-slate-500'
+                              }`}
+                            >
+                              {streak.label}
+                            </td>
                             <td className="px-3 py-2">{row.handsPlayed}</td>
                             <td className="px-3 py-2">{row.tricksWon}</td>
                             <td className="px-3 py-2">{row.totalPoints}</td>
@@ -845,6 +932,8 @@ export function ProfileModal({
                         <th className="px-3 py-2">Games</th>
                         <th className="px-3 py-2">Wins</th>
                         <th className="px-3 py-2">Win %</th>
+                        <th className="px-3 py-2">Loss %</th>
+                        <th className="px-3 py-2">Streak</th>
                         <th className="px-3 py-2">Hands</th>
                         <th className="px-3 py-2">Points</th>
                       </tr>
@@ -854,27 +943,49 @@ export function ProfileModal({
                         .filter(
                           (t) => boardFilter === 'all' || t.gameType === boardFilter
                         )
-                        .map((t) => (
-                          <tr key={t.key}>
-                            <td className="px-3 py-2 font-semibold text-slate-200">
-                              {t.players[0]} &amp; {t.players[1]}
-                            </td>
-                            <td className="px-3 py-2 uppercase text-slate-400">
-                              {t.gameType}
-                            </td>
-                            <td className="px-3 py-2">{t.gamesPlayed}</td>
-                            <td className="px-3 py-2 text-emerald-300">
-                              {t.gamesWon}
-                            </td>
-                            <td className="px-3 py-2">
-                              {t.gamesPlayed > 0
-                                ? `${Math.round((t.gamesWon / t.gamesPlayed) * 100)}%`
-                                : '—'}
-                            </td>
-                            <td className="px-3 py-2">{t.handsPlayed}</td>
-                            <td className="px-3 py-2">{t.totalPoints}</td>
-                          </tr>
-                        ))}
+                        .map((t) => {
+                          const streak = getTeamStreak(
+                            games,
+                            t.playerIds,
+                            t.gameType
+                          );
+                          return (
+                            <tr key={t.key}>
+                              <td className="px-3 py-2 font-semibold text-slate-200">
+                                {t.players[0]} &amp; {t.players[1]}
+                              </td>
+                              <td className="px-3 py-2 uppercase text-slate-400">
+                                {t.gameType}
+                              </td>
+                              <td className="px-3 py-2">{t.gamesPlayed}</td>
+                              <td className="px-3 py-2 text-emerald-300">
+                                {t.gamesWon}
+                              </td>
+                              <td className="px-3 py-2">
+                                {formatPct(t.gamesWon, t.gamesPlayed)}
+                              </td>
+                              <td className="px-3 py-2 text-rose-300">
+                                {formatPct(
+                                  t.gamesPlayed - t.gamesWon,
+                                  t.gamesPlayed
+                                )}
+                              </td>
+                              <td
+                                className={`px-3 py-2 font-bold ${
+                                  streak.isWin === true
+                                    ? 'text-emerald-400'
+                                    : streak.isWin === false
+                                      ? 'text-rose-400'
+                                      : 'text-slate-500'
+                                }`}
+                              >
+                                {streak.label}
+                              </td>
+                              <td className="px-3 py-2">{t.handsPlayed}</td>
+                              <td className="px-3 py-2">{t.totalPoints}</td>
+                            </tr>
+                          );
+                        })}
                     </tbody>
                   </table>
                 </div>
