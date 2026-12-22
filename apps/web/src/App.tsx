@@ -2000,6 +2000,423 @@ export function App() {
                 />
               </div>
             )}
+            {/* Floating Action / Bidding / Hand-Complete Overlays (draw over table without shifting seats) */}
+            <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-4">
+              {game.gameType === 'spades' &&
+                game.phase === 'BIDDING' &&
+                isMyTurn && (
+                  <div className="pointer-events-auto relative flex w-full max-w-xl flex-col items-center gap-1.5 rounded-2xl border-2 border-emerald-400/70 bg-slate-800 p-2.5 shadow-2xl ring-4 ring-slate-950/60 sm:p-5">
+                    {(() => {
+                      const partnerSeat = ((viewerSeat + 2) % 4) as SeatIndex;
+                      const partnerBid = game.bids[partnerSeat];
+                      const partnerLabel =
+                        partnerBid === null
+                          ? 'Not yet'
+                          : partnerBid === 0
+                            ? game.blindNil[partnerSeat]
+                              ? 'Blind Nil'
+                              : 'Nil'
+                            : String(partnerBid);
+                      const totalSoFar = game.bids.reduce<number>(
+                        (sum, b) => sum + (b ?? 0),
+                        0
+                      );
+                      return (
+                        <div className="flex w-full flex-col items-center gap-0.5 sm:gap-1">
+                          <span className="text-sm font-bold text-emerald-400 sm:text-xl">
+                            Your Bid:
+                          </span>
+                          <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg bg-slate-900/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-200 sm:gap-3 sm:px-3 sm:py-1 sm:text-xs">
+                            <span>
+                              Partner:{' '}
+                              <strong className="text-emerald-300">
+                                {partnerLabel}
+                              </strong>
+                            </span>
+                            <span className="text-slate-600">•</span>
+                            <span>
+                              Total:{' '}
+                              <strong className="text-amber-300">
+                                {totalSoFar}
+                              </strong>
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    {!game.handRevealed[viewerSeat] ? (
+                      <div className="flex flex-col items-center gap-2.5 py-1 text-center">
+                        <p className="text-xs text-amber-200/90 sm:text-sm">
+                          Your cards are hidden. Bid{' '}
+                          <strong>Blind Nil (+{game.rules.blindNilPoints})</strong>{' '}
+                          before looking, or reveal your hand to bid normally.
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              sendMessage({
+                                type: 'GAME_ACTION',
+                                action: {
+                                  type: 'PLACE_BID',
+                                  seat: viewerSeat,
+                                  bid: 0,
+                                  blind: true,
+                                },
+                              })
+                            }
+                            className="cursor-pointer rounded-xl bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 shadow-lg transition hover:bg-amber-400 active:scale-95 sm:px-5 sm:py-2.5 sm:text-base"
+                          >
+                            Bid Blind Nil (+{game.rules.blindNilPoints})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              sendMessage({
+                                type: 'GAME_ACTION',
+                                action: {
+                                  type: 'LOOK_AT_HAND',
+                                  seat: viewerSeat,
+                                },
+                              })
+                            }
+                            className="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-emerald-500 active:scale-95 sm:px-5 sm:py-2.5 sm:text-base"
+                          >
+                            Look at Cards
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid w-full grid-cols-7 gap-1 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
+                        {(() => {
+                          const partnerSeat = ((viewerSeat + 2) % 4) as SeatIndex;
+                          const partnerBid = game.bids[partnerSeat];
+                          const tenFor200Target =
+                            partnerBid === null
+                              ? 10
+                              : partnerBid > 0 && partnerBid < 10
+                                ? 10 - partnerBid
+                                : null;
+
+                          return Array.from({ length: 14 }, (_, b) => {
+                            const isTenFor200 =
+                              tenFor200Target !== null && b === tenFor200Target;
+                            return (
+                              <button
+                                key={b}
+                                type="button"
+                                onClick={() =>
+                                  sendMessage({
+                                    type: 'GAME_ACTION',
+                                    action: {
+                                      type: 'PLACE_BID',
+                                      seat: viewerSeat,
+                                      bid: b,
+                                    },
+                                  })
+                                }
+                                title={
+                                  isTenFor200
+                                    ? 'Makes a 10-for-200 team bid!'
+                                    : undefined
+                                }
+                                className={`relative cursor-pointer rounded-lg px-1.5 py-1.5 text-xs font-bold shadow transition active:scale-95 sm:min-w-12 sm:px-4 sm:py-2.5 sm:text-lg ${
+                                  isTenFor200
+                                    ? 'bg-amber-400 text-slate-950 ring-2 ring-amber-200 shadow-[0_0_18px_rgba(251,191,36,0.75)] hover:bg-amber-300'
+                                    : 'bg-slate-700 text-slate-100 hover:bg-emerald-600'
+                                }`}
+                              >
+                                {b === 0 ? 'Nil' : b}
+                                {isTenFor200 && (
+                                  <span className="hidden sm:ml-1 sm:inline sm:rounded sm:bg-slate-950/20 sm:px-1 sm:text-[10px] sm:font-black">
+                                    200
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          });
+                        })()}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {game.gameType === 'euchre' &&
+                game.phase === 'DEALER_DISCARD' && (
+                  <div className="pointer-events-auto rounded-xl border border-amber-400/50 bg-slate-900/95 px-4 py-2.5 text-center text-xs font-semibold text-amber-200 shadow-xl">
+                    {isMyTurn
+                      ? `You picked up ${game.turnedUpCard.rank}${SUIT_SYMBOL[game.turnedUpCard.suit]} — click a card in your hand to discard`
+                      : `Waiting for ${roomState.seats[game.dealer].displayName} to discard...`}
+                  </div>
+                )}
+
+              {game.gameType === 'euchre' &&
+                game.phase === 'GO_UNDER_DISCARD' && (
+                  <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-xl border border-amber-400/50 bg-slate-900/95 p-3 shadow-xl">
+                    {isMyTurn ? (
+                      <>
+                        <div className="text-xs font-semibold text-amber-300">
+                          You drew 3 cards — select 3 cards in your hand to discard ({goUnderSelected.length}/3)
+                        </div>
+                        <button
+                          type="button"
+                          disabled={goUnderSelected.length !== 3}
+                          onClick={() => {
+                            sendMessage({
+                              type: 'GAME_ACTION',
+                              action: {
+                                type: 'GO_UNDER_DISCARD',
+                                seat: viewerSeat,
+                                cards: goUnderSelected,
+                              },
+                            });
+                            setGoUnderSelected([]);
+                          }}
+                          className={`rounded-lg px-4 py-1.5 text-xs font-bold ${
+                            goUnderSelected.length === 3
+                              ? 'cursor-pointer bg-amber-500 text-slate-950 hover:bg-amber-400'
+                              : 'cursor-not-allowed bg-slate-700 text-slate-400'
+                          }`}
+                        >
+                          Confirm Discard
+                        </button>
+                      </>
+                    ) : (
+                      <div className="text-xs font-semibold text-amber-200">
+                        Waiting for {roomState.seats[game.currentTurn].displayName} to discard 3 cards...
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {game.gameType === 'euchre' &&
+                game.phase === 'CALL_TRUMP_R1' &&
+                isMyTurn && (
+                  <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-xl border border-emerald-400/40 bg-slate-900/95 p-3 shadow-xl">
+                    {game.rules.allowGoingAlone && (
+                      <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-amber-300">
+                        <input
+                          type="checkbox"
+                          checked={goAloneChecked}
+                          onChange={(e) => setGoAloneChecked(e.target.checked)}
+                          className="accent-amber-400"
+                        />
+                        <span>Go Alone</span>
+                      </label>
+                    )}
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          sendMessage({
+                            type: 'GAME_ACTION',
+                            action: {
+                              type: 'ORDER_UP',
+                              seat: viewerSeat,
+                              alone: goAloneChecked,
+                            },
+                          })
+                        }
+                        className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold hover:bg-emerald-500"
+                      >
+                        Order Up
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          sendMessage({
+                            type: 'GAME_ACTION',
+                            action: { type: 'PASS_TRUMP', seat: viewerSeat },
+                          })
+                        }
+                        className="cursor-pointer rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold hover:bg-slate-600"
+                      >
+                        Pass
+                      </button>
+                      {game.rules.allowGoingUnder &&
+                        !game.wentUnderUsed &&
+                        canGoUnder(game.myHand) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              sendMessage({
+                                type: 'GAME_ACTION',
+                                action: {
+                                  type: 'GO_UNDER',
+                                  seat: viewerSeat,
+                                },
+                              })
+                            }
+                            className="cursor-pointer rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                            title="3+ 9s/10s: draw 3 kitty cards, then choose 3 to discard"
+                          >
+                            Go Under
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                )}
+
+              {game.gameType === 'euchre' &&
+                game.phase === 'CALL_TRUMP_R2' &&
+                isMyTurn && (
+                  <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-xl border border-emerald-400/40 bg-slate-900/95 p-3 shadow-xl">
+                    {game.rules.allowGoingAlone && (
+                      <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-amber-300">
+                        <input
+                          type="checkbox"
+                          checked={goAloneChecked}
+                          onChange={(e) => setGoAloneChecked(e.target.checked)}
+                          className="accent-amber-400"
+                        />
+                        <span>Go Alone</span>
+                      </label>
+                    )}
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      {ALL_SUITS.filter((s) => s !== game.turnedDownSuit).map(
+                        (s) => {
+                          const isRed = s === 'hearts' || s === 'diamonds';
+                          return (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() =>
+                                sendMessage({
+                                  type: 'GAME_ACTION',
+                                  action: {
+                                    type: 'CALL_TRUMP',
+                                    seat: viewerSeat,
+                                    suit: s,
+                                    alone: goAloneChecked,
+                                  },
+                                })
+                              }
+                              className={`flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-4 py-2.5 font-bold capitalize shadow-md transition-transform hover:scale-105 hover:bg-white ${
+                                isRed ? 'text-red-600' : 'text-slate-900'
+                              }`}
+                            >
+                              <span className="text-2xl leading-none">
+                                {SUIT_SYMBOL[s]}
+                              </span>
+                              <span className="text-base">{s}</span>
+                            </button>
+                          );
+                        }
+                      )}
+                      {game.rules.allowNoTrump && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendMessage({
+                              type: 'GAME_ACTION',
+                              action: {
+                                type: 'CALL_TRUMP',
+                                seat: viewerSeat,
+                                noTrump: true,
+                                alone: goAloneChecked,
+                              },
+                            })
+                          }
+                          className="cursor-pointer rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-indigo-500"
+                        >
+                          No Trump
+                        </button>
+                      )}
+                      {!(
+                        game.rules.stickTheDealer &&
+                        viewerSeat === game.dealer
+                      ) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendMessage({
+                              type: 'GAME_ACTION',
+                              action: { type: 'PASS_TRUMP', seat: viewerSeat },
+                            })
+                          }
+                          className="cursor-pointer rounded-xl bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-slate-600"
+                        >
+                          Pass
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+              {(game.phase === 'HAND_COMPLETE' ||
+                game.phase === 'GAME_OVER') && (
+                <div className="pointer-events-auto rounded-xl border border-slate-700/80 bg-slate-900/95 p-4 text-center shadow-2xl">
+                  <div className="text-sm font-bold text-emerald-400">
+                    {game.phase === 'GAME_OVER'
+                      ? `Game Over — ${game.winner} Wins!`
+                      : `Hand #${game.handNumber} Complete — Original Hands Revealed`}
+                  </div>
+                  {game.lastClaim && (
+                    <div className="mt-1 text-xs font-semibold text-amber-300">
+                      {roomState.seats[game.lastClaim.seat].displayName} claimed
+                      the remaining {game.lastClaim.count} trick
+                      {game.lastClaim.count === 1 ? '' : 's'}!
+                    </div>
+                  )}
+                  {game.phase === 'GAME_OVER' && roomState.lastCompletedGameId && (
+                    <div className="mt-3 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveGameStats({
+                            id: roomState.lastCompletedGameId!,
+                          })
+                        }
+                        className="cursor-pointer rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-bold text-slate-950 shadow hover:bg-emerald-400"
+                      >
+                        Game Stats
+                      </button>
+                    </div>
+                  )}
+                  {game.phase === 'HAND_COMPLETE' &&
+                    roomState.mySeat !== null && (() => {
+                      const readyFlags = roomState.readyForNextHand ?? [
+                        false,
+                        false,
+                        false,
+                        false,
+                      ];
+                      const myReady = readyFlags[roomState.mySeat];
+                      const pendingHumans = roomState.seats.filter(
+                        (s) =>
+                          !s.isBot &&
+                          s.userId &&
+                          s.connected &&
+                          !readyFlags[s.seat]
+                      );
+                      return (
+                        <div className="mt-2 flex flex-col items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={myReady}
+                            onClick={() => sendMessage({ type: 'NEXT_HAND' })}
+                            className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
+                              myReady
+                                ? 'cursor-default bg-slate-700 text-slate-300'
+                                : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                            }`}
+                          >
+                            {myReady
+                              ? 'Ready for Next Hand ✓'
+                              : 'Continue to Next Hand'}
+                          </button>
+                          {pendingHumans.length > 0 && (
+                            <div className="text-[11px] text-slate-400">
+                              Waiting for:{' '}
+                              {pendingHumans.map((p) => p.displayName).join(', ')}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                </div>
+              )}
+            </div>
             {boobsPopups.length > 0 && (
               <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
                 {boobsPopups.map((p) => (
@@ -2359,16 +2776,9 @@ export function App() {
                 );
               })()}
 
-              {/* Center Trick / Action Area */}
-              <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 sm:gap-2">
-                {(game.phase === 'PLAYING' ||
-                  game.currentTrick.length > 0 ||
-                  displayedTrick !== null ||
-                  pickingUpCard !== null ||
-                  claimAnim !== null ||
-                  (game.gameType === 'euchre' &&
-                    game.phase === 'CALL_TRUMP_R1')) && (
-                  <div className="grid h-[clamp(7rem,20vh,18rem)] w-[clamp(9rem,24vw,22rem)] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1 sm:gap-1.5">
+              {/* Center Trick Area (fixed size so seats never shift) */}
+              <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
+                <div className="grid h-[clamp(7rem,20vh,18rem)] w-[clamp(9rem,24vw,22rem)] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1 sm:gap-1.5 lg:h-64 lg:w-80">
                     {(['north', 'west', 'east', 'south'] as const).map((pos) => {
                       const activeCards =
                         game.currentTrick.length > 0
@@ -2463,414 +2873,7 @@ export function App() {
                         </div>
                       );
                     })}
-                  </div>
-                )}
-
-                {/* Spades Bidding Controls */}
-                {game.gameType === 'spades' &&
-                  game.phase === 'BIDDING' &&
-                  isMyTurn && (
-                    <div className="relative z-40 flex w-full max-w-xl flex-col items-center gap-1.5 rounded-2xl border-2 border-emerald-400/70 bg-slate-800 p-2.5 shadow-2xl ring-4 ring-slate-950/60 sm:p-5">
-                      {(() => {
-                        const partnerSeat = ((viewerSeat + 2) % 4) as SeatIndex;
-                        const partnerBid = game.bids[partnerSeat];
-                        const partnerLabel =
-                          partnerBid === null
-                            ? 'Not yet'
-                            : partnerBid === 0
-                              ? game.blindNil[partnerSeat]
-                                ? 'Blind Nil'
-                                : 'Nil'
-                              : String(partnerBid);
-                        const totalSoFar = game.bids.reduce<number>(
-                          (sum, b) => sum + (b ?? 0),
-                          0
-                        );
-                        return (
-                          <div className="flex w-full flex-col items-center gap-0.5 sm:gap-1">
-                            <span className="text-sm font-bold text-emerald-400 sm:text-xl">
-                              Your Bid:
-                            </span>
-                            <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg bg-slate-900/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-200 sm:gap-3 sm:px-3 sm:py-1 sm:text-xs">
-                              <span>
-                                Partner:{' '}
-                                <strong className="text-emerald-300">
-                                  {partnerLabel}
-                                </strong>
-                              </span>
-                              <span className="text-slate-600">•</span>
-                              <span>
-                                Total:{' '}
-                                <strong className="text-amber-300">
-                                  {totalSoFar}
-                                </strong>
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })()}
-                      <div className="grid w-full grid-cols-7 gap-1 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
-                        {(() => {
-                          const partnerSeat = ((viewerSeat + 2) % 4) as SeatIndex;
-                          const partnerBid = game.bids[partnerSeat];
-                          const tenFor200Target =
-                            partnerBid === null
-                              ? 10
-                              : partnerBid > 0 && partnerBid < 10
-                                ? 10 - partnerBid
-                                : null;
-
-                          return Array.from({ length: 14 }, (_, b) => {
-                            const isTenFor200 =
-                              tenFor200Target !== null && b === tenFor200Target;
-                            return (
-                              <button
-                                key={b}
-                                type="button"
-                                onClick={() =>
-                                  sendMessage({
-                                    type: 'GAME_ACTION',
-                                    action: {
-                                      type: 'PLACE_BID',
-                                      seat: viewerSeat,
-                                      bid: b,
-                                    },
-                                  })
-                                }
-                                title={
-                                  isTenFor200
-                                    ? 'Makes a 10-for-200 team bid!'
-                                    : undefined
-                                }
-                                className={`relative cursor-pointer rounded-lg px-1.5 py-1.5 text-xs font-bold shadow transition active:scale-95 sm:min-w-12 sm:px-4 sm:py-2.5 sm:text-lg ${
-                                  isTenFor200
-                                    ? 'bg-amber-400 text-slate-950 ring-2 ring-amber-200 shadow-[0_0_18px_rgba(251,191,36,0.75)] hover:bg-amber-300'
-                                    : 'bg-slate-700 text-slate-100 hover:bg-emerald-600'
-                                }`}
-                              >
-                                {b === 0 ? 'Nil' : b}
-                                {isTenFor200 && (
-                                  <span className="hidden sm:ml-1 sm:inline sm:rounded sm:bg-slate-950/20 sm:px-1 sm:text-[10px] sm:font-black">
-                                    200
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          });
-                        })()}
-                      </div>
-                      {(() => {
-                        const myTeam =
-                          viewerSeat === 0 || viewerSeat === 2 ? 'NS' : 'EW';
-                        const oppTeam = myTeam === 'NS' ? 'EW' : 'NS';
-                        const blindEligible =
-                          game.rules.allowBlindNil === 'anytime' ||
-                          (game.rules.allowBlindNil === 'behind200' &&
-                            game.scores[oppTeam] - game.scores[myTeam] >= 200);
-                        if (!blindEligible) return null;
-                        return (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              sendMessage({
-                                type: 'GAME_ACTION',
-                                action: {
-                                  type: 'PLACE_BID',
-                                  seat: viewerSeat,
-                                  bid: 0,
-                                  blind: true,
-                                },
-                              })
-                            }
-                            className="cursor-pointer rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white shadow transition hover:bg-amber-500 active:scale-95 sm:px-4 sm:py-2.5 sm:text-lg"
-                          >
-                            Blind Nil
-                          </button>
-                        );
-                      })()}
-                    </div>
-                  )}
-
-                {/* Euchre Dealer Discard Prompt */}
-                {game.gameType === 'euchre' &&
-                  game.phase === 'DEALER_DISCARD' && (
-                    <div className="relative z-40 rounded-xl border border-amber-400/50 bg-slate-900/95 px-4 py-2.5 text-center text-xs font-semibold text-amber-200 shadow-xl">
-                      {isMyTurn
-                        ? `You picked up ${game.turnedUpCard.rank}${SUIT_SYMBOL[game.turnedUpCard.suit]} — click a card in your hand to discard`
-                        : `Waiting for ${roomState.seats[game.dealer].displayName} to discard...`}
-                    </div>
-                  )}
-
-                {/* Euchre Go-Under Discard Controls */}
-                {game.gameType === 'euchre' &&
-                  game.phase === 'GO_UNDER_DISCARD' && (
-                    <div className="relative z-40 flex flex-col items-center gap-2 rounded-xl border border-amber-400/50 bg-slate-900/95 p-3 shadow-xl">
-                      {isMyTurn ? (
-                        <>
-                          <div className="text-xs font-semibold text-amber-300">
-                            You drew 3 cards — select 3 cards in your hand to discard ({goUnderSelected.length}/3)
-                          </div>
-                          <button
-                            type="button"
-                            disabled={goUnderSelected.length !== 3}
-                            onClick={() => {
-                              sendMessage({
-                                type: 'GAME_ACTION',
-                                action: {
-                                  type: 'GO_UNDER_DISCARD',
-                                  seat: viewerSeat,
-                                  cards: goUnderSelected,
-                                },
-                              });
-                              setGoUnderSelected([]);
-                            }}
-                            className={`rounded-lg px-4 py-1.5 text-xs font-bold ${
-                              goUnderSelected.length === 3
-                                ? 'cursor-pointer bg-amber-500 text-slate-950 hover:bg-amber-400'
-                                : 'cursor-not-allowed bg-slate-700 text-slate-400'
-                            }`}
-                          >
-                            Confirm Discard
-                          </button>
-                        </>
-                      ) : (
-                        <div className="text-xs font-semibold text-amber-200">
-                          Waiting for {roomState.seats[game.currentTurn].displayName} to discard 3 cards...
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                {/* Euchre Trump Controls */}
-                {game.gameType === 'euchre' &&
-                  game.phase === 'CALL_TRUMP_R1' &&
-                  isMyTurn && (
-                    <div className="relative z-40 flex flex-col items-center gap-2 rounded-xl border border-emerald-400/40 bg-slate-900/95 p-3 shadow-xl">
-                      {game.rules.allowGoingAlone && (
-                        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-amber-300">
-                          <input
-                            type="checkbox"
-                            checked={goAloneChecked}
-                            onChange={(e) => setGoAloneChecked(e.target.checked)}
-                            className="accent-amber-400"
-                          />
-                          <span>Go Alone</span>
-                        </label>
-                      )}
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            sendMessage({
-                              type: 'GAME_ACTION',
-                              action: {
-                                type: 'ORDER_UP',
-                                seat: viewerSeat,
-                                alone: goAloneChecked,
-                              },
-                            })
-                          }
-                          className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold hover:bg-emerald-500"
-                        >
-                          Order Up
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            sendMessage({
-                              type: 'GAME_ACTION',
-                              action: { type: 'PASS_TRUMP', seat: viewerSeat },
-                            })
-                          }
-                          className="cursor-pointer rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold hover:bg-slate-600"
-                        >
-                          Pass
-                        </button>
-                        {game.rules.allowGoingUnder &&
-                          !game.wentUnderUsed &&
-                          canGoUnder(game.myHand) && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                sendMessage({
-                                  type: 'GAME_ACTION',
-                                  action: {
-                                    type: 'GO_UNDER',
-                                    seat: viewerSeat,
-                                  },
-                                })
-                              }
-                              className="cursor-pointer rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
-                              title="3+ 9s/10s: draw 3 kitty cards, then choose 3 to discard"
-                            >
-                              Go Under
-                            </button>
-                          )}
-                      </div>
-                    </div>
-                  )}
-
-                {game.gameType === 'euchre' &&
-                  game.phase === 'CALL_TRUMP_R2' &&
-                  isMyTurn && (
-                    <div className="relative z-40 flex flex-col items-center gap-2 rounded-xl border border-emerald-400/40 bg-slate-900/95 p-3 shadow-xl">
-                      {game.rules.allowGoingAlone && (
-                        <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-amber-300">
-                          <input
-                            type="checkbox"
-                            checked={goAloneChecked}
-                            onChange={(e) => setGoAloneChecked(e.target.checked)}
-                            className="accent-amber-400"
-                          />
-                          <span>Go Alone</span>
-                        </label>
-                      )}
-                      <div className="flex flex-wrap items-center justify-center gap-2.5">
-                        {ALL_SUITS.filter((s) => s !== game.turnedDownSuit).map(
-                          (s) => {
-                            const isRed = s === 'hearts' || s === 'diamonds';
-                            return (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() =>
-                                  sendMessage({
-                                    type: 'GAME_ACTION',
-                                    action: {
-                                      type: 'CALL_TRUMP',
-                                      seat: viewerSeat,
-                                      suit: s,
-                                      alone: goAloneChecked,
-                                    },
-                                  })
-                                }
-                                className={`flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-4 py-2.5 font-bold capitalize shadow-md transition-transform hover:scale-105 hover:bg-white ${
-                                  isRed ? 'text-red-600' : 'text-slate-900'
-                                }`}
-                              >
-                                <span className="text-2xl leading-none">
-                                  {SUIT_SYMBOL[s]}
-                                </span>
-                                <span className="text-base">{s}</span>
-                              </button>
-                            );
-                          }
-                        )}
-                        {game.rules.allowNoTrump && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              sendMessage({
-                                type: 'GAME_ACTION',
-                                action: {
-                                  type: 'CALL_TRUMP',
-                                  seat: viewerSeat,
-                                  noTrump: true,
-                                  alone: goAloneChecked,
-                                },
-                              })
-                            }
-                            className="cursor-pointer rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-indigo-500"
-                          >
-                            No Trump
-                          </button>
-                        )}
-                        {!(
-                          game.rules.stickTheDealer &&
-                          viewerSeat === game.dealer
-                        ) && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              sendMessage({
-                                type: 'GAME_ACTION',
-                                action: { type: 'PASS_TRUMP', seat: viewerSeat },
-                              })
-                            }
-                            className="cursor-pointer rounded-xl bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-slate-600"
-                          >
-                            Pass
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                {(game.phase === 'HAND_COMPLETE' ||
-                  game.phase === 'GAME_OVER') && (
-                  <div className="rounded-xl bg-slate-900/95 p-4 text-center shadow-xl">
-                    <div className="text-sm font-bold text-emerald-400">
-                      {game.phase === 'GAME_OVER'
-                        ? `Game Over — ${game.winner} Wins!`
-                        : `Hand #${game.handNumber} Complete — Original Hands Revealed`}
-                    </div>
-                    {game.lastClaim && (
-                      <div className="mt-1 text-xs font-semibold text-amber-300">
-                        {roomState.seats[game.lastClaim.seat].displayName}{' '}
-                        claimed the remaining {game.lastClaim.count} trick
-                        {game.lastClaim.count === 1 ? '' : 's'}!
-                      </div>
-                    )}
-                    {game.phase === 'GAME_OVER' && roomState.lastCompletedGameId && (
-                      <div className="mt-3 flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setActiveGameStats({
-                              id: roomState.lastCompletedGameId!,
-                            })
-                          }
-                          className="cursor-pointer rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-bold text-slate-950 shadow hover:bg-emerald-400"
-                        >
-                          Game Stats
-                        </button>
-                      </div>
-                    )}
-                    {game.phase === 'HAND_COMPLETE' &&
-                      roomState.mySeat !== null && (() => {
-                        const readyFlags = roomState.readyForNextHand ?? [
-                          false,
-                          false,
-                          false,
-                          false,
-                        ];
-                        const myReady = readyFlags[roomState.mySeat];
-                        const pendingHumans = roomState.seats.filter(
-                          (s) =>
-                            !s.isBot &&
-                            s.userId &&
-                            s.connected &&
-                            !readyFlags[s.seat]
-                        );
-                        return (
-                          <div className="mt-2 flex flex-col items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={myReady}
-                              onClick={() => sendMessage({ type: 'NEXT_HAND' })}
-                              className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
-                                myReady
-                                  ? 'cursor-default bg-slate-700 text-slate-300'
-                                  : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                              }`}
-                            >
-                              {myReady
-                                ? 'Ready for Next Hand ✓'
-                                : 'Continue to Next Hand'}
-                            </button>
-                            {pendingHumans.length > 0 && (
-                              <div className="text-[11px] text-slate-400">
-                                Waiting for:{' '}
-                                {pendingHumans
-                                  .map((p) => p.displayName)
-                                  .join(', ')}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                  </div>
-                )}
+                </div>
               </div>
 
               {(() => {
@@ -3128,7 +3131,63 @@ export function App() {
                       </button>
                     )}
                   </div>
-                  <FannedPlayerHand
+                  {game.gameType === 'spades' &&
+                  game.phase === 'BIDDING' &&
+                  !game.handRevealed[viewerSeat] ? (
+                    <div className="flex flex-col items-center gap-2 pt-1 pb-0.5">
+                      {!isMyTurn && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendMessage({
+                              type: 'GAME_ACTION',
+                              action: {
+                                type: 'LOOK_AT_HAND',
+                                seat: viewerSeat,
+                              },
+                            })
+                          }
+                          className="cursor-pointer rounded-lg border border-amber-400/50 bg-slate-900/90 px-3 py-1 text-xs font-semibold text-amber-200 shadow hover:bg-slate-800"
+                        >
+                          Look at Cards (Forfeit Blind Nil)
+                        </button>
+                      )}
+                      <div className="flex items-end justify-center pt-1 pb-0.5">
+                        {Array.from(
+                          { length: game.handCounts[southSeat.seat] },
+                          (_, idx) => {
+                            const total = game.handCounts[southSeat.seat];
+                            const mid = (total - 1) / 2;
+                            const offset = idx - mid;
+                            const angle =
+                              total > 1 ? offset * (total > 9 ? 1.7 : 2.3) : 0;
+                            const arcDrop =
+                              Math.abs(offset) * Math.abs(offset) * 0.55;
+                            return (
+                              <div
+                                key={idx}
+                                className="first:ml-0 -ml-[clamp(1.8rem,6.2vw,4.5rem)] lg:-ml-[4rem]"
+                                style={{
+                                  transform: `translateY(${arcDrop}px) rotate(${angle}deg)`,
+                                  transformOrigin: 'bottom center',
+                                  zIndex: idx + 1,
+                                }}
+                              >
+                                <CardBack
+                                  size="lg"
+                                  cardBackDesign={session?.preferences?.cardBack}
+                                  cardBackUrl={
+                                    session?.preferences?.customCardBackUrl
+                                  }
+                                />
+                              </div>
+                            );
+                          }
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <FannedPlayerHand
                     cards={
                       game.revealedStartingHands
                         ? game.revealedStartingHands[southSeat.seat]
@@ -3200,6 +3259,7 @@ export function App() {
                       }
                     }}
                   />
+                  )}
                 </div>
               );
             })()}

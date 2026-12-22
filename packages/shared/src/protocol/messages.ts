@@ -103,7 +103,13 @@ export function projectGameStateForSeat(
     state.hands[2].length,
     state.hands[3].length,
   ];
-  const myHand = viewerSeat !== null ? [...state.hands[viewerSeat]] : [];
+  const hideBlindHand =
+    state.gameType === 'spades' &&
+    state.phase === 'BIDDING' &&
+    viewerSeat !== null &&
+    !state.handRevealed[viewerSeat];
+  const myHand =
+    viewerSeat !== null && !hideBlindHand ? [...state.hands[viewerSeat]] : [];
   const revealedStartingHands =
     state.phase === 'HAND_COMPLETE' || state.phase === 'GAME_OVER'
       ? state.startingHands

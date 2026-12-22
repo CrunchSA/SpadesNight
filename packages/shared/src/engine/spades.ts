@@ -44,6 +44,7 @@ export interface SpadesState {
   startingHands: [Card[], Card[], Card[], Card[]];
   bids: [number | null, number | null, number | null, number | null];
   blindNil: [boolean, boolean, boolean, boolean];
+  handRevealed: [boolean, boolean, boolean, boolean];
   tricksTaken: [number, number, number, number];
   currentTrick: PlayedCard[];
   lastCompletedTrick: CompletedTrick | null;
@@ -58,6 +59,7 @@ export interface SpadesState {
 }
 
 export type SpadesAction =
+  | { type: 'LOOK_AT_HAND'; seat: SeatIndex }
   | { type: 'PLACE_BID'; seat: SeatIndex; bid: number; blind?: boolean }
   | { type: 'PLAY_CARD'; seat: SeatIndex; card: Card }
   | { type: 'CLAIM_REMAINING'; seat: SeatIndex };
@@ -77,6 +79,12 @@ export function startSpadesGame(
   rng: () => number = Math.random
 ): SpadesState {
   const dealt = dealSpadesHands(rng);
+  const initialRevealed: [boolean, boolean, boolean, boolean] = [
+    rules.allowBlindNil !== 'anytime',
+    rules.allowBlindNil !== 'anytime',
+    rules.allowBlindNil !== 'anytime',
+    rules.allowBlindNil !== 'anytime',
+  ];
   return {
     gameType: 'spades',
     rules,
@@ -88,6 +96,7 @@ export function startSpadesGame(
     startingHands: dealt.map((h) => [...h]) as [Card[], Card[], Card[], Card[]],
     bids: [null, null, null, null],
     blindNil: [false, false, false, false],
+    handRevealed: initialRevealed,
     tricksTaken: [0, 0, 0, 0],
     currentTrick: [],
     lastCompletedTrick: null,
@@ -112,7 +121,7 @@ export function startNextSpadesHand(
   const nextDealer = nextSeat(state.dealer);
   const firstTurn = nextSeat(nextDealer);
   const dealt = dealSpadesHands(rng);
-  return {
+  const nextState: SpadesState = {
     ...state,
     phase: 'BIDDING',
     handNumber: state.handNumber + 1,
@@ -122,6 +131,7 @@ export function startNextSpadesHand(
     startingHands: dealt.map((h) => [...h]) as [Card[], Card[], Card[], Card[]],
     bids: [null, null, null, null],
     blindNil: [false, false, false, false],
+    handRevealed: [true, true, true, true],
     tricksTaken: [0, 0, 0, 0],
     currentTrick: [],
     lastCompletedTrick: null,
@@ -129,6 +139,13 @@ export function startNextSpadesHand(
     spadesBroken: false,
     lastClaim: null,
   };
+  nextState.handRevealed = [
+    !canBidBlindNil(nextState, 0),
+    !canBidBlindNil(nextState, 1),
+    !canBidBlindNil(nextState, 2),
+    !canBidBlindNil(nextState, 3),
+  ];
+  return nextState;
 }
 
 export function getLegalSpadesCards(state: SpadesState, seat: SeatIndex): Card[] {
@@ -331,6 +348,21 @@ export function applySpadesAction(
   state: SpadesState,
   action: SpadesAction
 ): SpadesState {
+  if (action.type === 'LOOK_AT_HAND') {
+    if (state.phase !== 'BIDDING') {
+      return state;
+    }
+    if (state.handRevealed[action.seat]) {
+      return state;
+    }
+    const nextRevealed = [...state.handRevealed] as SpadesState['handRevealed'];
+    nextRevealed[action.seat] = true;
+    return {
+      ...state,
+      handRevealed: nextRevealed,
+    };
+  }
+
   if (action.type === 'PLACE_BID') {
     if (state.phase !== 'BIDDING') {
       throw new Error(`Cannot bid during phase ${state.phase}`);
@@ -345,12 +377,17 @@ export function applySpadesAction(
     if (action.blind && !canBidBlindNil(state, action.seat)) {
       throw new Error('Not eligible to bid Blind Nil');
     }
+    if (action.blind && state.handRevealed[action.seat]) {
+      throw new Error('Cannot bid Blind Nil after looking at cards');
+    }
     const isBlind = Boolean(action.blind && action.bid === 0);
 
     const nextBids = [...state.bids] as SpadesState['bids'];
     nextBids[action.seat] = action.bid;
     const nextBlind = [...state.blindNil] as SpadesState['blindNil'];
     nextBlind[action.seat] = isBlind;
+    const nextRevealed = [...state.handRevealed] as SpadesState['handRevealed'];
+    nextRevealed[action.seat] = true;
 
     const allBid = nextBids.every((b) => b !== null);
     const firstLeader = nextSeat(state.dealer);
@@ -359,6 +396,7 @@ export function applySpadesAction(
       ...state,
       bids: nextBids,
       blindNil: nextBlind,
+      handRevealed: allBid ? [true, true, true, true] : nextRevealed,
       phase: allBid ? 'PLAYING' : 'BIDDING',
       currentTurn: allBid ? firstLeader : nextSeat(action.seat),
       leadSeat: firstLeader,
