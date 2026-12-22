@@ -133,7 +133,7 @@ export function FannedPlayerHand({
         }
 
         const overlapClass =
-          cardSize === 'reveal' ? '-ml-[4.45rem]' : '-ml-[7.4rem]';
+          cardSize === 'reveal' ? '-ml-[4.2rem]' : '-ml-[6.25rem]';
 
         const isTouched = touchedIdx === idx;
         const isDisabled = !isMyTurn || (legalCards.length > 0 && !isLegal);

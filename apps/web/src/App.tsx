@@ -2947,7 +2947,7 @@ export function App() {
 
               {/* Center Trick Area (fixed size so seats never shift) */}
               <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-                <div className="grid h-[26rem] w-[38rem] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1.5">
+                <div className="grid h-[21rem] w-[29rem] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1.5">
                     {(['north', 'west', 'east', 'south'] as const).map((pos) => {
                       const activeCards =
                         game.currentTrick.length > 0
@@ -3379,7 +3379,7 @@ export function App() {
                             return (
                               <div
                                 key={idx}
-                                className="first:ml-0 -ml-[7.4rem]"
+                                className="first:ml-0 -ml-[6.25rem]"
                                 style={{
                                   transform: `translateY(${arcDrop}px) rotate(${angle}deg)`,
                                   transformOrigin: 'bottom center',
