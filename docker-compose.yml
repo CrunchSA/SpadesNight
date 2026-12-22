@@ -44,6 +44,8 @@ services:
       - -n
       - --log-file=stdout
       - --listening-port=3478
+      - -L=${TURN_LISTEN_IP:-192.168.10.60}
+      - --relay-ip=${TURN_RELAY_IP:-192.168.10.60}
       - --min-port=49152
       - --max-port=49200
       - --realm=spadesnight.local
