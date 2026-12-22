@@ -50,6 +50,7 @@ export function FannedPlayerHand({
   handNumber,
   gameType,
   trumpSuit,
+  cardSize = 'lg',
   onPlayCard,
 }: {
   cards: Card[];
@@ -59,6 +60,7 @@ export function FannedPlayerHand({
   handNumber: number;
   gameType: 'spades' | 'euchre';
   trumpSuit?: Suit | null;
+  cardSize?: 'lg' | 'reveal';
   onPlayCard: (card: Card) => void;
 }) {
   const effectiveTrump = gameType === 'spades' ? 'spades' : (trumpSuit ?? null);
@@ -90,10 +92,15 @@ export function FannedPlayerHand({
           else if (card.suit === getSameColorSuit(effectiveTrump)) bowerBadge = 'L';
         }
 
+        const overlapClass =
+          cardSize === 'reveal'
+            ? '-ml-[clamp(2rem,7vw,4.45rem)] lg:-ml-[4.45rem]'
+            : '-ml-[clamp(3.3rem,11.7vw,7.4rem)] lg:-ml-[7.4rem]';
+
         return (
           <div
             key={`${handNumber}-${card.rank}-${card.suit}`}
-            className="transition-all duration-150 first:ml-0 -ml-[clamp(3.3rem,11.7vw,7.4rem)] lg:-ml-[7.4rem] hover:z-30"
+            className={`transition-all duration-150 first:ml-0 ${overlapClass} hover:z-30`}
             style={{
               transform: `translateY(${arcDrop - (isSelected ? 18 : 0)}px) rotate(${angle}deg)`,
               transformOrigin: 'bottom center',
@@ -106,7 +113,7 @@ export function FannedPlayerHand({
             >
               <PlayingCard
                 card={card}
-                size="lg"
+                size={cardSize}
                 bowerBadge={bowerBadge}
                 isTrump={isTrumpCard}
                 playable={isLegal}
@@ -155,6 +162,50 @@ export function OpponentCardFan({
     : Math.min(count, 13);
   const mid = (visibleCount - 1) / 2;
 
+  if (sortedRevealed) {
+    const angleStep = visibleCount > 9 ? 1.7 : 2.3;
+    const orientationRotate =
+      orientation === 'top'
+        ? 'rotate-180'
+        : orientation === 'left'
+          ? 'rotate-90'
+          : '-rotate-90';
+    return (
+      <div
+        className={`flex items-end justify-center pt-1 pb-1 ${orientationRotate}`}
+      >
+        {sortedRevealed.map((card, i) => {
+          const offset = i - mid;
+          const arcDrop = Math.abs(offset) * Math.abs(offset) * 0.4;
+          const angle = visibleCount > 1 ? offset * angleStep : 0;
+          const isTrumpCard =
+            effectiveTrump !== null &&
+            (gameType === 'euchre'
+              ? getEffectiveSuit(card, effectiveTrump) === effectiveTrump
+              : card.suit === effectiveTrump);
+          return (
+            <div
+              key={`${card.rank}-${card.suit}`}
+              className="first:ml-0 -ml-[clamp(2rem,7vw,4.45rem)] lg:-ml-[4.45rem]"
+              style={{
+                transform: `translateY(${arcDrop}px) rotate(${angle}deg)`,
+                transformOrigin: 'bottom center',
+                zIndex: i + 1,
+              }}
+            >
+              <PlayingCard
+                card={card}
+                size="reveal"
+                isTrump={isTrumpCard}
+                disabled
+              />
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   if (orientation === 'top') {
     const angleStep = visibleCount > 9 ? 1.7 : 2.3;
     return (
@@ -167,28 +218,6 @@ export function OpponentCardFan({
             transformOrigin: 'top center',
             zIndex: i + 1,
           };
-          if (sortedRevealed) {
-            const card = sortedRevealed[i];
-            const isTrumpCard =
-              effectiveTrump !== null &&
-              (gameType === 'euchre'
-                ? getEffectiveSuit(card, effectiveTrump) === effectiveTrump
-                : card.suit === effectiveTrump);
-            return (
-              <div
-                key={`${card.rank}-${card.suit}`}
-                className="first:ml-0 -ml-[clamp(3.3rem,11.7vw,7.4rem)] lg:-ml-[7.4rem]"
-                style={style}
-              >
-                <PlayingCard
-                  card={card}
-                  size="lg"
-                  isTrump={isTrumpCard}
-                  disabled
-                />
-              </div>
-            );
-          }
           return (
             <CardBack
               key={i}
@@ -219,28 +248,6 @@ export function OpponentCardFan({
           transformOrigin: orientation === 'left' ? 'left center' : 'right center',
           zIndex: i + 1,
         };
-        if (sortedRevealed) {
-          const card = sortedRevealed[i];
-          const isTrumpCard =
-            effectiveTrump !== null &&
-            (gameType === 'euchre'
-              ? getEffectiveSuit(card, effectiveTrump) === effectiveTrump
-              : card.suit === effectiveTrump);
-          return (
-            <div
-              key={`${card.rank}-${card.suit}`}
-              className="first:mt-0 -mt-[clamp(5.7rem,18vh,12.6rem)] lg:-mt-[11.25rem]"
-              style={style}
-            >
-              <PlayingCard
-                card={card}
-                size="lg"
-                isTrump={isTrumpCard}
-                disabled
-              />
-            </div>
-          );
-        }
         return (
           <CardBack
             key={i}

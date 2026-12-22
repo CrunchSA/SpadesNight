@@ -111,6 +111,7 @@ export function App() {
     updatePreferences,
     uploadCustomCardBack,
     connectToRoom,
+    leaveRoom,
     sendMessage,
     clearError,
   } = useRoomStore();
@@ -1583,6 +1584,17 @@ export function App() {
           >
             Copy Invite Link
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              window.history.pushState({}, '', '/');
+              leaveRoom();
+            }}
+            className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 hover:bg-slate-700"
+            title="Return to the main lobby & game list"
+          >
+            Main Lobby
+          </button>
           {!connected && session && (
             <button
               type="button"
@@ -1893,12 +1905,13 @@ export function App() {
       {roomState.status === 'IN_GAME' && game && (
         <div
           ref={stageWrapperRef}
-          className="mt-2 flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
+          className="relative mt-2 flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
         >
           <div
             style={
               stageScale !== null
                 ? {
+                    position: 'absolute',
                     width: 1480,
                     height: 880,
                     transform: `scale(${stageScale})`,
@@ -2816,7 +2829,21 @@ export function App() {
                                   : `animate-play-${pos}`
                               }
                             >
-                              <PlayingCard card={play.card} size="md" disabled />
+                              <PlayingCard
+                                card={play.card}
+                                size="md"
+                                isTrump={
+                                  game.gameType === 'spades'
+                                    ? play.card.suit === 'spades'
+                                    : !game.isNoTrump &&
+                                      game.trumpSuit !== null &&
+                                      getEffectiveSuit(
+                                        play.card,
+                                        game.trumpSuit
+                                      ) === game.trumpSuit
+                                }
+                                disabled
+                              />
                             </div>
                           )}
                           {!play && showTurnedUpHere && (
@@ -3211,6 +3238,7 @@ export function App() {
                     }
                     handNumber={game.handNumber}
                     gameType={game.gameType}
+                    cardSize={game.revealedStartingHands ? 'reveal' : 'lg'}
                     trumpSuit={
                       game.gameType === 'euchre'
                         ? (game.trumpSuit ??

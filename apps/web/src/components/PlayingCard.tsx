@@ -6,7 +6,7 @@ interface PlayingCardProps {
   faceDown?: boolean;
   cardBackUrl?: string | null;
   cardBackDesign?: CardBackId;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'reveal' | 'lg';
   bowerBadge?: 'R' | 'L' | null;
   isTrump?: boolean;
   disabled?: boolean;
@@ -20,6 +20,7 @@ const SIZE_CLASSES: Record<NonNullable<PlayingCardProps['size']>, string> = {
   xs: 'w-[clamp(1.35rem,3.8vw,2.2rem)] aspect-[5/7] rounded',
   sm: 'w-[clamp(2rem,5.5vw,3.2rem)] aspect-[5/7] rounded-md',
   md: 'w-[clamp(2.8rem,8.5vw,5.6rem)] lg:w-[5.2rem] aspect-[5/7] rounded-xl',
+  reveal: 'w-[clamp(3.15rem,9.9vw,6.3rem)] lg:w-[5.85rem] aspect-[5/7] rounded-lg',
   lg: 'w-[clamp(5.25rem,16.5vw,10.5rem)] lg:w-[9.75rem] aspect-[5/7] rounded-xl',
 };
 
@@ -92,6 +93,13 @@ const CORNER_SIZE_CLASSES: Record<
     br: 'right-1 bottom-1',
     frame: 'inset-x-[25%] inset-y-[18%]',
   },
+  reveal: {
+    rank: 'text-base sm:text-lg lg:text-[1.45rem]',
+    suit: 'text-xs sm:text-sm lg:text-[1.05rem]',
+    tl: 'top-0.5 left-1',
+    br: 'right-1 bottom-0.5',
+    frame: 'inset-x-[26%] inset-y-[17%]',
+  },
   lg: {
     rank: 'text-2xl sm:text-3xl lg:text-[2.45rem]',
     suit: 'text-lg sm:text-2xl lg:text-[1.75rem]',
@@ -108,7 +116,7 @@ export function CardBack({
   className = '',
   style,
 }: {
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'reveal' | 'lg';
   cardBackUrl?: string | null;
   cardBackDesign?: CardBackId;
   className?: string;

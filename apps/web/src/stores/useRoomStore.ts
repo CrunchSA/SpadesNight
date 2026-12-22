@@ -62,6 +62,7 @@ interface RoomStore {
     base64: string
   ) => Promise<void>;
   connectToRoom: (roomCode: string, session: UserSession) => void;
+  leaveRoom: () => void;
   sendMessage: (msg: ClientMessage) => void;
   clearError: () => void;
 }
@@ -285,6 +286,18 @@ export const useRoomStore = create<RoomStore>((set, get) => ({
     };
 
     set({ ws });
+  },
+
+  leaveRoom: () => {
+    const prev = get().ws;
+    set({
+      ws: null,
+      roomState: null,
+      connected: false,
+      mediaStates: {},
+      error: null,
+    });
+    if (prev) prev.close();
   },
 
   sendMessage: (msg: ClientMessage) => {
