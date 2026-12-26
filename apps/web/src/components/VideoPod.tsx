@@ -8,6 +8,8 @@ export function VideoPod({
   camEnabled = false,
   micEnabled = false,
   nudged = false,
+  showNameBadge = false,
+  className = '',
 }: {
   displayName: string;
   stream: MediaStream | null;
@@ -16,6 +18,8 @@ export function VideoPod({
   camEnabled?: boolean;
   micEnabled?: boolean;
   nudged?: boolean;
+  showNameBadge?: boolean;
+  className?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [locallyMuted, setLocallyMuted] = useState(false);
@@ -50,7 +54,7 @@ export function VideoPod({
 
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-600/80 bg-slate-900 shadow-[0_12px_30px_rgba(0,0,0,0.65)] ring-1 ring-white/10 ${sizeClass}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-600/80 bg-slate-900 shadow-[0_12px_30px_rgba(0,0,0,0.65)] ring-1 ring-white/10 ${className || sizeClass}`}
     >
       {stream && (
         <video
@@ -80,6 +84,12 @@ export function VideoPod({
           alt="Nudge!"
           className="pointer-events-none absolute inset-0 z-20 h-full w-full object-cover"
         />
+      )}
+
+      {showNameBadge && (
+        <span className="pointer-events-none absolute bottom-1 left-1 max-w-[60%] truncate rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-100">
+          {displayName}
+        </span>
       )}
 
       {/* Mic status / local mute button */}

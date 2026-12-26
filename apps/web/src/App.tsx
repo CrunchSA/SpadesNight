@@ -2070,6 +2070,38 @@ export function App() {
             </div>
           </button>
 
+          {/* Mobile Remote Webcams + 4-Seat Table */}
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5 landscape:flex-row lg:flex-col">
+            {/* Mobile Remote Webcams Strip: 3 equal viewers across top (portrait) or right side (landscape) */}
+            <div className="grid shrink-0 grid-cols-3 gap-1.5 portrait:w-full landscape:order-last landscape:w-40 landscape:grid-cols-1 landscape:grid-rows-3 sm:landscape:w-48 lg:hidden">
+              {(['west', 'north', 'east'] as const).map((pos) => {
+                const seat = seatByRelative(pos);
+                return (
+                  <VideoPod
+                    key={`mobile-cam-${pos}-${seat.seat}`}
+                    displayName={seat.displayName}
+                    isBot={seat.isBot}
+                    nudged={nudgedSeat === seat.seat}
+                    showNameBadge
+                    className="h-full w-full aspect-video"
+                    stream={
+                      seat.userId ? (remoteStreams[seat.userId] ?? null) : null
+                    }
+                    camEnabled={
+                      seat.userId
+                        ? (mediaStates[seat.userId]?.camEnabled ?? false)
+                        : false
+                    }
+                    micEnabled={
+                      seat.userId
+                        ? (mediaStates[seat.userId]?.micEnabled ?? false)
+                        : false
+                    }
+                  />
+                );
+              })}
+            </div>
+
           {/* 4-Seat Table */}
           <div
             className={`relative flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden rounded-[2rem] border-4 p-2 shadow-[0_24px_64px_rgba(0,0,0,0.8),inset_0_0_80px_rgba(0,0,0,0.5)] ring-1 sm:p-4 ${
@@ -2650,26 +2682,28 @@ export function App() {
 
               return (
                 <div className="flex items-center gap-3">
-                  <VideoPod
-                    displayName={northSeat.displayName}
-                    isBot={northSeat.isBot}
-                    nudged={nudgedSeat === northSeat.seat}
-                    stream={
-                      northSeat.userId
-                        ? (remoteStreams[northSeat.userId] ?? null)
-                        : null
-                    }
-                    camEnabled={
-                      northSeat.userId
-                        ? (mediaStates[northSeat.userId]?.camEnabled ?? false)
-                        : false
-                    }
-                    micEnabled={
-                      northSeat.userId
-                        ? (mediaStates[northSeat.userId]?.micEnabled ?? false)
-                        : false
-                    }
-                  />
+                  <div className="hidden lg:block">
+                    <VideoPod
+                      displayName={northSeat.displayName}
+                      isBot={northSeat.isBot}
+                      nudged={nudgedSeat === northSeat.seat}
+                      stream={
+                        northSeat.userId
+                          ? (remoteStreams[northSeat.userId] ?? null)
+                          : null
+                      }
+                      camEnabled={
+                        northSeat.userId
+                          ? (mediaStates[northSeat.userId]?.camEnabled ?? false)
+                          : false
+                      }
+                      micEnabled={
+                        northSeat.userId
+                          ? (mediaStates[northSeat.userId]?.micEnabled ?? false)
+                          : false
+                      }
+                    />
+                  </div>
                   <div className="flex flex-col items-center gap-1.5">
                     <div
                       className={`rounded-xl bg-slate-900/90 px-3 py-1.5 text-center text-xs shadow-[0_8px_20px_rgba(0,0,0,0.55)] backdrop-blur-sm transition ${
@@ -2815,26 +2849,28 @@ export function App() {
                 return (
                   <div className="flex items-center gap-2">
                     <div className="flex flex-col items-center gap-1.5">
-                      <VideoPod
-                        displayName={westSeat.displayName}
-                        isBot={westSeat.isBot}
-                        nudged={nudgedSeat === westSeat.seat}
-                        stream={
-                          westSeat.userId
-                            ? (remoteStreams[westSeat.userId] ?? null)
-                            : null
-                        }
-                        camEnabled={
-                          westSeat.userId
-                            ? (mediaStates[westSeat.userId]?.camEnabled ?? false)
-                            : false
-                        }
-                        micEnabled={
-                          westSeat.userId
-                            ? (mediaStates[westSeat.userId]?.micEnabled ?? false)
-                            : false
-                        }
-                      />
+                      <div className="hidden lg:block">
+                        <VideoPod
+                          displayName={westSeat.displayName}
+                          isBot={westSeat.isBot}
+                          nudged={nudgedSeat === westSeat.seat}
+                          stream={
+                            westSeat.userId
+                              ? (remoteStreams[westSeat.userId] ?? null)
+                              : null
+                          }
+                          camEnabled={
+                            westSeat.userId
+                              ? (mediaStates[westSeat.userId]?.camEnabled ?? false)
+                              : false
+                          }
+                          micEnabled={
+                            westSeat.userId
+                              ? (mediaStates[westSeat.userId]?.micEnabled ?? false)
+                              : false
+                          }
+                        />
+                      </div>
                       <div
                         className={`rounded-xl bg-slate-900/90 px-2.5 py-1.5 text-center text-xs shadow-[0_8px_20px_rgba(0,0,0,0.55)] backdrop-blur-sm transition ${
                           game.currentTurn === westSeat.seat &&
@@ -3141,26 +3177,28 @@ export function App() {
                       />
                     </div>
                     <div className="flex flex-col items-center gap-1.5">
-                      <VideoPod
-                        displayName={eastSeat.displayName}
-                        isBot={eastSeat.isBot}
-                        nudged={nudgedSeat === eastSeat.seat}
-                        stream={
-                          eastSeat.userId
-                            ? (remoteStreams[eastSeat.userId] ?? null)
-                            : null
-                        }
-                        camEnabled={
-                          eastSeat.userId
-                            ? (mediaStates[eastSeat.userId]?.camEnabled ?? false)
-                            : false
-                        }
-                        micEnabled={
-                          eastSeat.userId
-                            ? (mediaStates[eastSeat.userId]?.micEnabled ?? false)
-                            : false
-                        }
-                      />
+                      <div className="hidden lg:block">
+                        <VideoPod
+                          displayName={eastSeat.displayName}
+                          isBot={eastSeat.isBot}
+                          nudged={nudgedSeat === eastSeat.seat}
+                          stream={
+                            eastSeat.userId
+                              ? (remoteStreams[eastSeat.userId] ?? null)
+                              : null
+                          }
+                          camEnabled={
+                            eastSeat.userId
+                              ? (mediaStates[eastSeat.userId]?.camEnabled ?? false)
+                              : false
+                          }
+                          micEnabled={
+                            eastSeat.userId
+                              ? (mediaStates[eastSeat.userId]?.micEnabled ?? false)
+                              : false
+                          }
+                        />
+                      </div>
                       <div
                         className={`rounded-xl bg-slate-900/90 px-2.5 py-1.5 text-center text-xs shadow-[0_8px_20px_rgba(0,0,0,0.55)] backdrop-blur-sm transition ${
                           game.currentTurn === eastSeat.seat &&
@@ -3494,6 +3532,7 @@ export function App() {
             })()}
               </>
             )}
+          </div>
           </div>
           </div>
 
