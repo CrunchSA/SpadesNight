@@ -42,11 +42,11 @@ export function VideoPod({
     .toUpperCase();
 
   const sizeClass = isSelf
-    ? 'w-20 md:w-40 aspect-video'
-    : 'w-28 md:w-64 aspect-video';
+    ? 'w-20 lg:w-40 aspect-video'
+    : 'w-28 lg:w-64 aspect-video';
   const avatarSizeClass = isSelf
-    ? 'h-6 w-6 text-[10px] md:h-9 md:w-9 md:text-xs'
-    : 'h-8 w-8 text-xs md:h-12 md:w-12 md:text-base';
+    ? 'h-6 w-6 text-[10px] lg:h-9 lg:w-9 lg:text-xs'
+    : 'h-8 w-8 text-xs lg:h-12 lg:w-12 lg:text-base';
 
   return (
     <div
