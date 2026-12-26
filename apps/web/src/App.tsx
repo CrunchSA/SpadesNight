@@ -421,7 +421,7 @@ export function App() {
     const update = () => {
       const w = el.clientWidth;
       const h = el.clientHeight;
-      if (w === 0 || h === 0) {
+      if (window.innerWidth < 768 || w === 0 || h === 0) {
         setStageLayout(null);
       } else {
         const STAGE_W = 1440;
@@ -1993,15 +1993,15 @@ export function App() {
             className={`flex min-h-0 gap-2 ${
               stageLayout !== null
                 ? 'flex-row'
-                : 'h-full w-full max-w-7xl flex-col lg:flex-row'
+                : 'h-full w-full max-w-7xl flex-col md:flex-row'
             }`}
           >
-          {/* Mobile Tab Bar (< lg, hidden when stageLayout is active) */}
+          {/* Mobile Tab Bar (< md, hidden when stageLayout is active) */}
           <div
             className={
               stageLayout !== null
                 ? 'hidden'
-                : 'grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 p-1 lg:hidden'
+                : 'grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 p-1 md:hidden'
             }
           >
             <button
@@ -2032,7 +2032,7 @@ export function App() {
             className={`min-h-0 min-w-0 flex-1 flex-col justify-between gap-2 ${
               stageLayout !== null || mobileTab === 'table'
                 ? 'flex'
-                : 'hidden lg:flex'
+                : 'hidden md:flex'
             }`}
           >
           {/* Scoreboard (click for full game scoring history) */}
@@ -2947,7 +2947,7 @@ export function App() {
 
               {/* Center Trick Area (fixed size so seats never shift) */}
               <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-                <div className="grid h-[21rem] w-[29rem] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1.5">
+                <div className="grid h-[clamp(10rem,28vh,21rem)] w-[clamp(12rem,42vw,29rem)] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1 md:h-[21rem] md:w-[29rem] md:gap-1.5">
                     {(['north', 'west', 'east', 'south'] as const).map((pos) => {
                       const activeCards =
                         game.currentTrick.length > 0
@@ -3379,7 +3379,7 @@ export function App() {
                             return (
                               <div
                                 key={idx}
-                                className="first:ml-0 -ml-[6.25rem]"
+                                className="first:ml-0 -ml-[clamp(2.8rem,10vw,6.25rem)] md:-ml-[6.25rem]"
                                 style={{
                                   transform: `translateY(${arcDrop}px) rotate(${angle}deg)`,
                                   transformOrigin: 'bottom center',
@@ -3502,7 +3502,7 @@ export function App() {
             className={`min-h-0 shrink-0 flex-col gap-2.5 rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.6)] ring-1 ring-white/5 backdrop-blur-md ${
               stageLayout !== null
                 ? 'flex w-64'
-                : `w-full lg:w-64 ${mobileTab === 'soundboard' ? 'flex flex-1 lg:flex-none' : 'hidden lg:flex'}`
+                : `w-full md:w-64 ${mobileTab === 'soundboard' ? 'flex flex-1 md:flex-none' : 'hidden md:flex'}`
             }`}
           >
             <div className="flex items-center justify-between">
@@ -3537,7 +3537,7 @@ export function App() {
 
             <div
               className={`grid min-h-0 flex-1 gap-1.5 overflow-y-auto pr-0.5 ${
-                stageLayout !== null ? 'grid-cols-2' : 'grid-cols-3 lg:grid-cols-2'
+                stageLayout !== null ? 'grid-cols-2' : 'grid-cols-3 md:grid-cols-2'
               }`}
             >
               {SOUNDBOARD_CLIPS.map((clip) => (

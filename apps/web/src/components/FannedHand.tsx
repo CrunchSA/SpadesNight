@@ -133,7 +133,9 @@ export function FannedPlayerHand({
         }
 
         const overlapClass =
-          cardSize === 'reveal' ? '-ml-[4.2rem]' : '-ml-[6.25rem]';
+          cardSize === 'reveal'
+            ? '-ml-[clamp(2rem,7vw,4.2rem)] md:-ml-[4.2rem]'
+            : '-ml-[clamp(2.8rem,10vw,6.25rem)] md:-ml-[6.25rem]';
 
         const isTouched = touchedIdx === idx;
         const isDisabled = !isMyTurn || (legalCards.length > 0 && !isLegal);
@@ -230,7 +232,7 @@ export function OpponentCardFan({
           return (
             <div
               key={`${card.rank}-${card.suit}`}
-              className="first:ml-0 -ml-[4.45rem]"
+              className="first:ml-0 -ml-[clamp(2rem,7vw,4.2rem)] md:-ml-[4.2rem]"
               style={{
                 transform: `translateY(${arcDrop}px) rotate(${angle}deg)`,
                 transformOrigin: 'bottom center',
@@ -251,7 +253,7 @@ export function OpponentCardFan({
 
     if (isSide) {
       return (
-        <div className="flex w-[8.5rem] shrink-0 items-center justify-center">
+        <div className="flex w-[clamp(4.8rem,14vw,8.5rem)] shrink-0 items-center justify-center md:w-[8.5rem]">
           {fan}
         </div>
       );
