@@ -428,8 +428,8 @@ export function App() {
         const STAGE_H = 1040;
         const scale = Math.min(w / STAGE_W, h / STAGE_H);
         setStageLayout({
-          width: STAGE_W,
-          height: STAGE_H,
+          width: Math.ceil(w / scale),
+          height: Math.ceil(h / scale),
           scale,
         });
       }
