@@ -258,8 +258,29 @@ app.get('/api/rooms/:code', async (request, reply) => {
   };
 });
 
+const aliveSockets = new WeakMap<object, boolean>();
+
+const wsHeartbeatTimer = setInterval(() => {
+  for (const client of app.websocketServer.clients) {
+    if (aliveSockets.get(client) === false) {
+      client.terminate();
+      continue;
+    }
+    aliveSockets.set(client, false);
+    if (client.readyState === 1) {
+      client.ping();
+    }
+  }
+}, 30_000);
+wsHeartbeatTimer.unref();
+
 app.get('/ws', { websocket: true }, (socket) => {
+  aliveSockets.set(socket, true);
+  socket.on('pong', () => {
+    aliveSockets.set(socket, true);
+  });
   socket.on('message', (raw) => {
+    aliveSockets.set(socket, true);
     roomManager.handleMessage(socket, raw.toString());
   });
   socket.on('close', () => {

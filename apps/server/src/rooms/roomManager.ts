@@ -54,6 +54,7 @@ interface RoomRecord {
   recordedGameOver: boolean;
   lastCompletedGameId: string | null;
   currentGamePlayers: GamePlayerRecord[];
+  lastActivityAt: number;
 }
 
 interface ReconnectEntry {
@@ -86,8 +87,27 @@ export class RoomManager {
   private rooms = new Map<string, RoomRecord>();
   private clients = new Map<WebSocket, ConnectedClient>();
   private reconnectTokens = new Map<string, ReconnectEntry>();
+  private sweepTimer: NodeJS.Timeout;
 
-  constructor(private readonly profileStore?: ProfileStore) {}
+  constructor(private readonly profileStore?: ProfileStore) {
+    this.sweepTimer = setInterval(() => this.sweepStaleRooms(), 60_000);
+    this.sweepTimer.unref();
+  }
+
+  private sweepStaleRooms(): void {
+    const now = Date.now();
+    for (const [roomCode, room] of this.rooms.entries()) {
+      const idleMs = now - room.lastActivityAt;
+      const hasHuman = this.hasConnectedHuman(roomCode);
+      if (!hasHuman && idleMs > 30_000) {
+        this.closeRoom(roomCode);
+      } else if (room.gameState?.phase === 'GAME_OVER' && idleMs > 15 * 60_000) {
+        this.closeRoom(roomCode);
+      } else if (idleMs > 2 * 60 * 60_000) {
+        this.closeRoom(roomCode);
+      }
+    }
+  }
 
   createRoom(
     hostUserId: string,
@@ -121,7 +141,15 @@ export class RoomManager {
       recordedGameOver: false,
       lastCompletedGameId: null,
       currentGamePlayers: [],
+      lastActivityAt: Date.now(),
     };
+
+    // Close unjoined rooms automatically if nobody connects over WebSocket
+    room.emptyCloseTimer = setTimeout(() => {
+      if (!this.hasConnectedHuman(room.roomCode)) {
+        this.closeRoom(room.roomCode);
+      }
+    }, 60_000);
 
     this.rooms.set(roomCode, room);
     return room;
@@ -151,8 +179,10 @@ export class RoomManager {
   }
 
   private hasConnectedHuman(roomCode: string): boolean {
-    for (const client of this.clients.values()) {
-      if (client.roomCode === roomCode) return true;
+    for (const [ws, client] of this.clients.entries()) {
+      if (client.roomCode === roomCode && ws.readyState === 1) {
+        return true;
+      }
     }
     return false;
   }
@@ -214,11 +244,18 @@ export class RoomManager {
     }
 
     if (msg.type === 'PING') {
+      const client = this.clients.get(ws);
+      if (client) {
+        const room = this.rooms.get(client.roomCode);
+        if (room) room.lastActivityAt = Date.now();
+      }
       this.send(ws, { type: 'PONG' });
       return;
     }
 
     if (msg.type === 'JOIN_ROOM') {
+      const target = this.rooms.get(msg.roomCode.toUpperCase());
+      if (target) target.lastActivityAt = Date.now();
       this.onJoinRoom(ws, msg);
       return;
     }
@@ -242,6 +279,7 @@ export class RoomManager {
       });
       return;
     }
+    room.lastActivityAt = Date.now();
 
     switch (msg.type) {
       case 'CLAIM_SEAT':

@@ -56,6 +56,37 @@ export const SOUNDBOARD_CLIPS: SoundboardClip[] = [
   { id: 'wrong', label: 'Wrong', filename: 'wrong.mp3' },
 ];
 
+export const EVENT_SOUNDBOARD_CLIPS: SoundboardClip[] = [
+  {
+    id: 'event_nudge',
+    label: 'Nudge',
+    filename: '468443__breviceps__squeaky-toy-1.wav',
+  },
+  {
+    id: 'event_red_alert',
+    label: 'Red Alert',
+    filename: 'Red Alert-SoundBible.com-108009997.wav',
+  },
+  {
+    id: 'event_bag_out',
+    label: 'Bag Out (-100)',
+    filename: 'mountain.mp3',
+  },
+  { id: 'event_fanfare', label: 'Fanfare', filename: 'Fanfare.ogg' },
+  { id: 'event_boo', label: 'Boo!', filename: 'boo.ogg' },
+  {
+    id: 'event_sad_trombone',
+    label: 'Sad Trombone',
+    filename: '175409__kirbydx__wah-wah-sad-trombone.wav',
+  },
+  {
+    id: 'event_break_time',
+    label: 'Break Time',
+    filename: 'LetsAllGoToTheLobby.mp4',
+    kind: 'video',
+  },
+];
+
 export function setSoundboardMasterVolume(_volume: number): void {
   // Volume is handled live via setMediaAlertVolume in cardSounds.ts
 }
@@ -70,7 +101,9 @@ export function playSoundboardClip(
   _muted = false,
   onEnded?: () => void
 ): void {
-  const clip = SOUNDBOARD_CLIPS.find((c) => c.id === clipId);
+  const clip =
+    SOUNDBOARD_CLIPS.find((c) => c.id === clipId) ??
+    EVENT_SOUNDBOARD_CLIPS.find((c) => c.id === clipId);
   if (!clip || clip.kind === 'video') {
     onEnded?.();
     return;

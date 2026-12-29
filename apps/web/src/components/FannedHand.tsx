@@ -105,7 +105,7 @@ export function FannedPlayerHand({
 
   return (
     <div
-      className="flex touch-none items-end justify-center pt-1 pb-0.5"
+      className="flex max-w-full touch-none items-end justify-center px-1 pt-1 pb-0.5 lg:px-0"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -135,7 +135,9 @@ export function FannedPlayerHand({
         const overlapClass =
           cardSize === 'reveal'
             ? '-ml-[clamp(2rem,7vw,4.2rem)] lg:-ml-[4.2rem]'
-            : '-ml-[clamp(2.8rem,10vw,6.25rem)] lg:-ml-[6.25rem]';
+            : total > 9
+              ? '-ml-[clamp(2.45rem,8.8vw,6.25rem)] lg:-ml-[6.25rem]'
+              : '-ml-[clamp(2.1rem,7.5vw,6.25rem)] lg:-ml-[6.25rem]';
 
         const isTouched = touchedIdx === idx;
         const isDisabled = !isMyTurn || (legalCards.length > 0 && !isLegal);

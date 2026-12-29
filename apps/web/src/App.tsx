@@ -34,6 +34,7 @@ import {
   setMediaAlertVolume,
 } from './audio/cardSounds';
 import {
+  EVENT_SOUNDBOARD_CLIPS,
   playSoundboardClip,
   setSoundboardMasterMuted,
   setSoundboardMasterVolume,
@@ -246,6 +247,7 @@ export function App() {
   const [activeVideoPopup, setActiveVideoPopup] = useState<string | null>(null);
   const videoPopupRef = useRef<HTMLVideoElement | null>(null);
   const [mobileTab, setMobileTab] = useState<'table' | 'soundboard'>('table');
+  const [inPersonMode, setInPersonMode] = useState(false);
   const stageWrapperRef = useRef<HTMLDivElement | null>(null);
   const [stageLayout, setStageLayout] = useState<{
     width: number;
@@ -939,6 +941,261 @@ export function App() {
     await joinRoomByCode(joinCode);
   };
 
+  if (!roomState && inPersonMode) {
+    const playLocalSoundboardClip = (clip: (typeof SOUNDBOARD_CLIPS)[number]) => {
+      if (clip.id === 'event_nudge') {
+        playMediaClip('468443__breviceps__squeaky-toy-1.wav');
+        setFullScreenNudge(true);
+        if (nudgeTimerRef.current) clearTimeout(nudgeTimerRef.current);
+        nudgeTimerRef.current = setTimeout(() => {
+          setFullScreenNudge(false);
+        }, 1000);
+        return;
+      }
+      if (clip.id === 'event_red_alert') {
+        setRedAlertActive(true);
+        if (redAlertTimerRef.current) clearTimeout(redAlertTimerRef.current);
+        redAlertTimerRef.current = setTimeout(() => {
+          setRedAlertActive(false);
+          redAlertTimerRef.current = null;
+        }, 6000);
+        playMediaClip('Red Alert-SoundBible.com-108009997.wav', undefined, () => {
+          if (redAlertTimerRef.current) {
+            clearTimeout(redAlertTimerRef.current);
+            redAlertTimerRef.current = null;
+          }
+          setRedAlertActive(false);
+        });
+        return;
+      }
+      if (clip.id === 'event_bag_out') {
+        triggerBagTrain();
+        return;
+      }
+      if (clip.id === 'event_break_time') {
+        setBreakVideoEnded(false);
+        setBreakTimeBy('In-Person');
+        setBreakTimeActive(true);
+        return;
+      }
+
+      if (clip.kind === 'video') {
+        const chosen =
+          clip.filenames && clip.filenames.length > 0
+            ? clip.filenames[Math.floor(Math.random() * clip.filenames.length)]
+            : clip.filename;
+        setActiveVideoPopup(
+          `/media/${chosen.split('/').map(encodeURIComponent).join('/')}`
+        );
+        return;
+      }
+
+      if (clip.id === 'boobs') {
+        triggerBoobsPopups();
+      }
+      playSoundboardClip(
+        clip.id,
+        soundboardVolume,
+        soundboardMuted,
+        clip.id === 'boobs' ? () => setBoobsPopups([]) : undefined
+      );
+    };
+
+    return (
+      <div className="relative flex min-h-dvh flex-col bg-[radial-gradient(ellipse_at_center,_rgba(6,95,70,0.35)_0%,_rgba(2,44,34,0.28)_40%,_rgba(2,6,23,1)_85%)] p-3 text-slate-100 sm:p-6">
+        {activeVideoPopup && (
+          <div
+            onClick={() => setActiveVideoPopup(null)}
+            className="fixed inset-0 z-40 flex cursor-pointer items-center justify-center bg-black/50 p-4"
+            title="Tap to dismiss"
+          >
+            <video
+              key={activeVideoPopup}
+              ref={videoPopupRef}
+              src={activeVideoPopup}
+              autoPlay
+              playsInline
+              onEnded={() => setActiveVideoPopup(null)}
+              onError={() => setActiveVideoPopup(null)}
+              className="max-h-[70vh] w-full max-w-xl rounded-2xl border-2 border-amber-400/70 bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85)]"
+            />
+          </div>
+        )}
+        {redAlertActive && (
+          <div className="animate-red-alert pointer-events-none fixed inset-0 z-30" />
+        )}
+        {fullScreenNudge && (
+          <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/70">
+            <img
+              src="/media/HaHe.png"
+              alt="Nudge!"
+              className="h-screen w-screen object-contain"
+            />
+          </div>
+        )}
+        {trainActive && (
+          <div className="pointer-events-none fixed inset-x-0 top-1/2 z-30 -translate-y-1/2 overflow-hidden">
+            <div className="animate-train-traverse flex w-max flex-col items-center gap-2">
+              <div className="rounded-xl border-2 border-amber-400/80 bg-slate-950/90 px-5 py-1.5 text-xl font-black tracking-widest text-amber-300 shadow-2xl sm:text-3xl">
+                BAG OUT! -100
+              </div>
+            </div>
+          </div>
+        )}
+        {boobsPopups.length > 0 && (
+          <div className="pointer-events-none fixed inset-0 z-30 overflow-hidden">
+            {boobsPopups.map((p) => (
+              <span
+                key={p.id}
+                className={`absolute font-black drop-shadow-[0_6px_16px_rgba(0,0,0,0.9)] select-none ${p.fontSize} ${p.color}`}
+                style={{
+                  top: `${p.top}%`,
+                  left: `${p.left}%`,
+                  fontFamily: p.fontFamily,
+                  transform: `rotate(${p.rotate}deg)`,
+                }}
+              >
+                Boobs!
+              </span>
+            ))}
+          </div>
+        )}
+        {breakTimeActive && (
+          <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-slate-950/90 p-4 backdrop-blur-sm">
+            {!breakVideoEnded ? (
+              <>
+                <div className="text-sm font-bold text-amber-300">
+                  Break Time
+                </div>
+                <video
+                  ref={breakVideoRef}
+                  src="/media/LetsAllGoToTheLobby.mp4"
+                  autoPlay
+                  playsInline
+                  onEnded={() => setBreakVideoEnded(true)}
+                  onError={() => setBreakVideoEnded(true)}
+                  className="max-h-[70vh] w-full max-w-2xl rounded-2xl border-2 border-amber-400/60 bg-black shadow-2xl"
+                />
+              </>
+            ) : (
+              <div className="rounded-2xl border border-amber-400/40 bg-slate-900/90 px-8 py-6 text-center shadow-2xl">
+                <div className="text-xl font-bold text-amber-300">
+                  Break Time
+                </div>
+                <div className="mt-1 text-xs text-slate-400">
+                  Table paused for a quick break
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setBreakTimeActive(false);
+                setBreakVideoEnded(false);
+              }}
+              className="cursor-pointer rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 shadow hover:bg-amber-400"
+            >
+              End Break
+            </button>
+          </div>
+        )}
+
+        <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 rounded-3xl border border-slate-700/80 bg-slate-900/90 p-4 shadow-[0_24px_60px_rgba(0,0,0,0.75)] ring-1 ring-white/10 backdrop-blur-md sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+            <div>
+              <h1 className="text-xl font-bold text-emerald-400">
+                In-Person Soundboard
+              </h1>
+              <p className="text-xs text-slate-400">
+                Play table soundboard &amp; automated event clips locally at your physical table
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSoundboardMuted((m) => !m)}
+                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  soundboardMuted
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                }`}
+              >
+                {soundboardMuted ? 'Muted' : 'Mute'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveVideoPopup(null);
+                  setRedAlertActive(false);
+                  setFullScreenNudge(false);
+                  setTrainActive(false);
+                  setBoobsPopups([]);
+                  setBreakTimeActive(false);
+                  setInPersonMode(false);
+                }}
+                className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-emerald-400/50 hover:bg-slate-700"
+              >
+                Main Lobby
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5">
+            <span className="text-xs font-semibold text-slate-400">Volume</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={soundboardVolume}
+              onChange={(e) => setSoundboardVolume(Number(e.target.value))}
+              className="flex-1 accent-emerald-500"
+            />
+            <span className="w-9 text-right font-mono text-xs text-slate-300">
+              {Math.round(soundboardVolume * 100)}%
+            </span>
+          </div>
+
+          <div>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-300">
+              Automated Event Sounds
+            </h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {EVENT_SOUNDBOARD_CLIPS.map((clip) => (
+                <button
+                  key={clip.id}
+                  type="button"
+                  onClick={() => playLocalSoundboardClip(clip)}
+                  className="cursor-pointer rounded-xl border border-amber-500/35 bg-amber-950/30 px-3 py-3 text-center text-xs font-bold text-amber-200 shadow transition hover:border-amber-400 hover:bg-amber-900/40 active:scale-95"
+                >
+                  {clip.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+              Soundboard Clips
+            </h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {SOUNDBOARD_CLIPS.map((clip) => (
+                <button
+                  key={clip.id}
+                  type="button"
+                  onClick={() => playLocalSoundboardClip(clip)}
+                  className="cursor-pointer rounded-xl border border-slate-700/80 bg-slate-800/90 px-3 py-3 text-center text-xs font-semibold text-slate-100 shadow transition hover:border-emerald-400/60 hover:bg-slate-700 active:scale-95"
+                >
+                  {clip.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!roomState) {
     return (
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_center,_rgba(6,95,70,0.42)_0%,_rgba(2,44,34,0.35)_40%,_rgba(2,6,23,1)_80%)] p-4">
@@ -963,6 +1220,13 @@ export function App() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setInPersonMode(true)}
+                className="cursor-pointer rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 shadow transition hover:border-amber-400 hover:bg-amber-500/25"
+              >
+                In-Person Soundboard
+              </button>
               <button
                 type="button"
                 onClick={() => setShowProfileModal(true)}
@@ -3417,7 +3681,7 @@ export function App() {
                             return (
                               <div
                                 key={idx}
-                                className="first:ml-0 -ml-[clamp(2.8rem,10vw,6.25rem)] lg:-ml-[6.25rem]"
+                                className="first:ml-0 -ml-[clamp(2.45rem,8.8vw,6.25rem)] lg:-ml-[6.25rem]"
                                 style={{
                                   transform: `translateY(${arcDrop}px) rotate(${angle}deg)`,
                                   transformOrigin: 'bottom center',
