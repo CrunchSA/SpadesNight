@@ -3247,7 +3247,7 @@ export function App() {
 
               {/* Center Trick Area (fixed size so seats never shift) */}
               <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-                <div className="grid h-[clamp(10rem,28vh,21rem)] w-[clamp(12rem,42vw,29rem)] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1 lg:h-[21rem] lg:w-[29rem] lg:gap-1.5">
+                <div className="grid h-[clamp(6.5rem,14vh,10rem)] w-[clamp(12rem,42vw,29rem)] grid-cols-3 grid-rows-3 items-center justify-items-center gap-1 lg:h-[21rem] lg:w-[29rem] lg:gap-1.5">
                     {(['north', 'west', 'east', 'south'] as const).map((pos) => {
                       const activeCards =
                         game.currentTrick.length > 0
@@ -3580,7 +3580,7 @@ export function App() {
               const bagsLeft = 13 - totalSpadesBid;
 
               return (
-                <div className="flex w-full flex-col items-center gap-1">
+                <div className="flex w-full flex-col items-center gap-1 pb-1 lg:pb-0">
                   <div className="flex items-center gap-3">
                     <VideoPod
                       displayName={southSeat.displayName}

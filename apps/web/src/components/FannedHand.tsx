@@ -105,7 +105,7 @@ export function FannedPlayerHand({
 
   return (
     <div
-      className="flex max-w-full touch-none items-end justify-center px-1 pt-1 pb-0.5 lg:px-0"
+      className="flex max-w-full touch-none items-end justify-center px-1 pt-1 pb-2 lg:px-0 lg:pb-0.5"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -114,7 +114,7 @@ export function FannedPlayerHand({
       {sorted.map((card, idx) => {
         const offset = idx - mid;
         const angle = total > 1 ? offset * (total > 9 ? 1.7 : 2.3) : 0;
-        const arcDrop = Math.abs(offset) * Math.abs(offset) * 0.55;
+        const arcDrop = Math.abs(offset) * Math.abs(offset) * 0.35;
 
         const isLegal =
           isMyTurn && legalCards.some((c) => cardsEqual(c, card));
@@ -267,7 +267,7 @@ export function OpponentCardFan({
   if (orientation === 'top') {
     const angleStep = visibleCount > 9 ? 1.7 : 2.3;
     return (
-      <div className="flex items-start justify-center pt-1 pb-2">
+      <div className="flex items-start justify-center pt-5 pb-2">
         {Array.from({ length: visibleCount }, (_, i) => {
           const offset = i - mid;
           const arcLift = Math.abs(offset) * Math.abs(offset) * 0.55;
